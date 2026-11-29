@@ -43,3 +43,14 @@ resource "cloudflare_workers_custom_domain" "www" {
   hostname   = "www.${var.cloudflare_domain}"
   service    = cloudflare_worker.site.name
 }
+
+# SSL mode of the whole zone. It lived in the alter-tracker-backend repo's
+# AWS root until AWS was decommissioned (2026-11-29); it moved here because it
+# applies to every hostname in the zone. "flexible" only matters for proxied
+# origins reached over plain HTTP: the site is a Worker and the API goes
+# through a Cloudflare Tunnel, so neither depends on it today.
+resource "cloudflare_zone_setting" "ssl" {
+  zone_id    = data.cloudflare_zone.club_vanta.id
+  setting_id = "ssl"
+  value      = "flexible"
+}

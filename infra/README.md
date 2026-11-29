@@ -9,6 +9,9 @@ Qué declara:
 | `cloudflare_worker.site`                | El Worker `club-vanta-com` (solo el nombre, observability y subdominio) |
 | `cloudflare_workers_custom_domain.apex` | `club-vanta.com` apunta al Worker                                       |
 | `cloudflare_workers_custom_domain.www`  | `www.club-vanta.com` apunta al Worker (el sitio redirige a apex)        |
+| `cloudflare_zone_setting.ssl`           | Modo SSL de toda la zona (`flexible`)                                   |
+
+El modo SSL vivía en `../alter-tracker-backend/infra/` (la parte de AWS) y se pasó acá el 2026-11-29, cuando AWS se dio de baja: afecta a todos los hostnames de la zona, no solo a la API. Se importó sin cambios. El token actual alcanza para leerlo; para cambiar el valor hace falta sumarle Zone > Zone Settings > Edit.
 
 El código del Worker no vive acá: lo sube `wrangler deploy` (ver `.github/workflows/deploy.yml`). OpenTofu solo crea el Worker vacío y los dominios.
 
