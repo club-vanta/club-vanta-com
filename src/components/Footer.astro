@@ -29,10 +29,22 @@ const CONTACTS = ["vananitadolc4", "ashrrou"];
       </span>
     </div>
     <div>
+      <b class="cond">Primera vez</b>
+      <a href="/primera-vez">club-vanta.com/primera-vez</a>
+      <br />
+      <span>si nunca viniste a un alter</span>
+    </div>
+    <div>
       <b class="cond">Reglas</b>
       <a href="/reglas">club-vanta.com/reglas</a>
       <br />
       <span>versión 0.2 · leerlas es obligatorio</span>
+    </div>
+    <div>
+      <b class="cond">Alters</b>
+      <a href="/alters">club-vanta.com/alters</a>
+      <br />
+      <span>todas las fechas, con su flyer</span>
     </div>
     <div>
       <b class="cond">Música</b>
@@ -66,7 +78,7 @@ const CONTACTS = ["vananitadolc4", "ashrrou"];
 
   .cols {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 30px;
     padding: 50px 40px;
     font-size: var(--text-small);
@@ -85,6 +97,7 @@ const CONTACTS = ["vananitadolc4", "ashrrou"];
   }
 
   a {
+    overflow-wrap: anywhere;
     color: var(--paper);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -92,6 +105,14 @@ const CONTACTS = ["vananitadolc4", "ashrrou"];
 
   .cols span a {
     color: var(--mute);
+  }
+
+  /* One row of six on wide screens; two rows of three below 1800 px, where
+     six would squeeze the longest link. */
+  @media (min-width: 1800px) {
+    .cols {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 899.98px) {

@@ -197,3 +197,8 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 - **Texto de entrada: "Si nunca viniste, esto es lo que tenés que saber."** Lo pidió el usuario, en lugar de "esto es lo que nos preguntan antes de la primera vez. Lo que no esté acá, preguntalo por privado." La invitación a preguntar por privado sigue al final, en "¿Te quedó una duda?".
 - **Cada pregunta alinea su contenido arriba** (`align-content: start`): en la grilla de columnas, la pregunta más corta de una fila repartía la altura sobrante y la respuesta quedaba lejos del título.
 - **"¿Qué me pongo?" linkea a `/alters`**, donde están los flyers de todas las fechas, para que las dos páginas nuevas se conecten.
+
+### /reglas a todo el ancho y pie con todas las páginas (2026-12-04)
+
+- **`/reglas` usa todo el ancho en escritorio**, por la regla de `CLAUDE.md`. Pedido del usuario: a 2560 px quedaba media pantalla vacía. Desde 1400 px el título y la franja crecen con el ancho; desde 1700 px cada lista de reglas va en dos columnas (el número sigue el orden de lectura, de arriba abajo y después la segunda columna) y en "Compromiso" los textos van a la izquierda y la penalidad a la derecha. Por debajo de 1700 px, dos columnas dejaban las reglas demasiado angostas.
+- **El pie linkea a todas las páginas:** suma "Primera vez" y "Alters" a mazmo, Telegram, Reglas y Música. Seis columnas en una fila desde 1800 px; por debajo, dos filas de tres, porque a 1400 px seis columnas no dejaban lugar para `club-vanta.com/primera-vez`. Los links pueden cortarse en cualquier punto (`overflow-wrap: anywhere`) para no desbordar en el ancho más justo.

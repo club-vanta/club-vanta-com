@@ -153,7 +153,9 @@ test.describe("resto de la home", () => {
       }
     });
 
-    test("pie: mazmo, Telegram, reglas y música", async ({ page }) => {
+    test("pie: mazmo, Telegram, primera vez, reglas, alters y música", async ({
+      page,
+    }) => {
       await page.goto("/");
       const footer = page.locator("footer");
       await expect(
@@ -178,6 +180,12 @@ test.describe("resto de la home", () => {
         footer.getByRole("link", { name: "club-vanta.com/musica" }),
       ).toHaveAttribute("href", "/musica");
       await expect(footer).toContainText("la playlist de los alters");
+      await expect(
+        footer.getByRole("link", { name: "club-vanta.com/primera-vez" }),
+      ).toHaveAttribute("href", "/primera-vez");
+      await expect(
+        footer.getByRole("link", { name: "club-vanta.com/alters" }),
+      ).toHaveAttribute("href", "/alters");
     });
 
     test("sin scroll horizontal en ningún ancho", async ({
