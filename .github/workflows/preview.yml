@@ -52,7 +52,10 @@ jobs:
           # JSON itself is not printed: it carries the uploader's email. With
           # Preview URLs off on the Worker, `urls` is empty and this fails.
           sed '/^{/,$d' preview.out
-          url="$(sed -n '/^{/,$p' preview.out | jq -er '.preview.urls[0]')"
+          url="$(sed -n '/^{/,$p' preview.out | jq -er '.preview.urls[0]')" || {
+            echo "::error::The Preview has no URL: Preview URLs are off on the Worker (infra: subdomain.previews_enabled)."
+            exit 1
+          }
           echo "Preview: $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
