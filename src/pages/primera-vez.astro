@@ -1,0 +1,456 @@
+---
+import Inner from "../layouts/Inner.astro";
+import RulesBlock from "../components/RulesBlock.astro";
+
+const MAZMO = "https://mazmo.net/@ClubVanta";
+const EVENTOS = "https://mazmo.net/+eventos-reuniones-argentina";
+const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
+
+const YES = [
+  "Venir sin conocer a nadie.",
+  "Charlar, conocer gente y sumarte a las dinámicas.",
+  "Vestirte según el concepto de la fecha.",
+  "Decir que no, y que te digan que no.",
+  "Sacarte fotos en el espacio para eso, si todos los que salen están de acuerdo.",
+];
+
+const NO = [
+  "Prácticas: es un bar, un espacio público.",
+  "Fotos adentro o en la vereda.",
+  "Desnudez completa.",
+  "Entrar con bebida o comida de afuera.",
+  "Venir sin perfil en mazmo.",
+  "Revelar quién estuvo (doxeo).",
+];
+---
+
+<Inner
+  title="Primera vez · Club Vanta"
+  description="¿Nunca fuiste a un alter de Club Vanta? Cómo anotarte, qué se puede y qué no, la lista discreta y lo que más nos preguntan antes de la primera vez."
+  wide
+>
+  <div class="head">
+    <h1 class="cond">
+      Primera <em>vez</em>
+    </h1>
+    <div class="tag" data-testid="count">
+      <b class="gothic">11</b>preguntas antes de venir
+    </div>
+  </div>
+  <p class="band cond">Nadie nace sabiendo ir a un alter.</p>
+  <p class="intro">Si nunca viniste, esto es lo que tenés que saber.</p>
+
+  <RulesBlock number="01" title="Sí y no">
+    <div class="yesno">
+      <div class="yes" data-testid="yes">
+        <h3 class="cond">Lo que sí</h3>
+        <ul>
+          {YES.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </div>
+      <div class="no" data-testid="no">
+        <h3 class="cond">Lo que no</h3>
+        <ul>
+          {NO.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </RulesBlock>
+
+  <RulesBlock number="02" title="Preguntas">
+    <ol class="faq" data-testid="faq">
+      <li>
+        <h3 class="cond">¿Qué es un alter?</h3>
+        <p>
+          Es como mazmo le dice a un after: nos juntamos en un bar a charlar.
+          Cuenta como evento asistido en mazmo.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Cuánto sale?</h3>
+        <p>
+          Nada, es gratis. Lo que tomes o comas se lo pedís al bar: no se puede
+          entrar con bebida ni comida de afuera.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Cuándo y dónde?</h3>
+        <p>
+          Arrancamos a las 20.30, en un bar de San Telmo. El día y el lugar de
+          cada fecha están en su post de mazmo.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Cómo me anoto?</h3>
+        <p>
+          Necesitás un perfil en mazmo. Cada alter se publica en la comunidad{" "}
+          <a href={EVENTOS}>+eventos-reuniones-argentina</a>: te anotás en ese
+          post.
+        </p>
+      </li>
+      <li class="key">
+        <h3 class="cond">¿Y si no puedo exponer que voy?</h3>
+        <p>
+          Para eso está la lista discreta: en lugar de anotarte en el post, le
+          mandás un privado a la organización y no aparecés en la lista pública.
+        </p>
+      </li>
+      <li class="key">
+        <h3 class="cond">¿Puedo ir sin conocer a nadie?</h3>
+        <p>
+          Sí, y es la idea. Armamos el alter para que nadie se quede mirando
+          desde afuera: hay códigos, dinámicas y juegos para que la gente se
+          conozca. Siempre lo pensamos para construir amistad.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Qué me pongo?</h3>
+        <p>
+          Cada fecha tiene su concepto y su flyer, y a veces un código de
+          vestimenta: máscaras y antifaces en Secret Face, escarapela en Nación
+          BDSM, algo florido en Spring Break. Lo dice el post. Si no hay código,
+          venís como quieras. Los flyers de todas las fechas están en{" "}
+          <a href="/alters">club-vanta.com/alters</a>.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Se pueden hacer prácticas?</h3>
+        <p>No. Es un bar, un espacio público: venimos a charlar.</p>
+      </li>
+      <li>
+        <h3 class="cond">¿Y las fotos?</h3>
+        <p>
+          Adentro y en la vereda, ninguna. Hay un espacio aparte para quien
+          quiera sacarse fotos, siempre de acuerdo con quien sale.
+        </p>
+      </li>
+      <li>
+        <h3 class="cond">¿Qué pasa si me anoto y no voy?</h3>
+        <p>
+          Anotarse es un compromiso: preparamos el lugar para quienes se anotan.
+          Con 2 anotaciones en falso no te podés anotar durante una fecha.
+        </p>
+      </li>
+      <li class="key">
+        <h3 class="cond">¿Tengo que leer las reglas?</h3>
+        <p>
+          Sí, es obligatorio para entrar. Están en{" "}
+          <a href="/reglas">club-vanta.com/reglas</a>.
+        </p>
+      </li>
+    </ol>
+  </RulesBlock>
+
+  <div class="doubt" data-testid="doubt">
+    <div>
+      <h2 class="cond">¿Te quedó una duda?</h2>
+      <p>
+        Mandale un privado a <a href={MAZMO}>@ClubVanta</a> en mazmo, o seguí el
+        <a href={TELEGRAM}>canal de Telegram</a>.
+      </p>
+    </div>
+    <a class="go cond" href="/#proximo">
+      Ver el próximo alter
+    </a>
+  </div>
+</Inner>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 30px;
+    margin: 30px 0 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 130px;
+    line-height: 0.8;
+  }
+
+  h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--red);
+  }
+
+  .tag {
+    border: 2px solid var(--paper);
+    padding: 10px 14px;
+    text-align: center;
+    font-size: var(--text-small);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .tag b {
+    display: block;
+    font-size: 44px;
+    line-height: 0.9;
+  }
+
+  .band {
+    margin: 30px 0 50px;
+    background: var(--red);
+    color: var(--ink);
+    padding: 18px 24px;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .intro {
+    max-width: 44ch;
+    margin: 0 0 50px;
+    font-size: var(--text-intro);
+    line-height: 1.4;
+  }
+
+  a {
+    color: var(--paper);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Sí and No side by side: paper for what goes, dark for what does not,
+     each with its word large behind the list. */
+  .yesno {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yes,
+  .no {
+    position: relative;
+    overflow: hidden;
+    padding: var(--space-24) var(--space-24) var(--space-32);
+  }
+
+  .yes {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .no {
+    background: var(--ink-3);
+  }
+
+  /* The large word is the visible heading, drawn by CSS with empty alt
+     text; the real h3 ("Lo que sí") is for screen readers. */
+  .yes::before,
+  .no::before {
+    display: block;
+    margin-bottom: var(--space-16);
+    font-family: var(--font-gothic);
+    font-size: 140px;
+    line-height: 0.8;
+    color: var(--red);
+  }
+
+  .yes::before {
+    content: "Sí" / "";
+  }
+
+  .no::before {
+    content: "No" / "";
+  }
+
+  .yesno h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .yesno ul {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-body);
+    line-height: 1.4;
+  }
+
+  .yesno li {
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .yes li {
+    border-color: var(--paper-soft);
+  }
+
+  /* Same as /reglas: a ledger of numbered entries. */
+  .faq {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: q;
+  }
+
+  .faq li {
+    counter-increment: q;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-content: start;
+    column-gap: 10px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .faq li::before {
+    content: counter(q, decimal-leading-zero);
+    grid-row: span 2;
+    font-family: var(--font-gothic);
+    font-size: 38px;
+    line-height: 0.9;
+    color: var(--num);
+  }
+
+  .faq li.key::before {
+    color: var(--red);
+  }
+
+  .faq h3 {
+    margin: 0;
+    font-size: 34px;
+    line-height: 0.95;
+  }
+
+  .faq p {
+    max-width: 60ch;
+    margin: var(--space-8) 0 0;
+    font-size: var(--text-lead);
+    line-height: 1.45;
+    color: var(--paper-soft);
+  }
+
+  .doubt {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-24);
+    padding-top: 30px;
+    border-top: 2px solid var(--paper);
+  }
+
+  .doubt h2 {
+    margin: 0;
+    font-size: 44px;
+    line-height: 0.9;
+  }
+
+  .doubt p {
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--paper-soft);
+  }
+
+  .go {
+    display: inline-block;
+    padding: 14px 22px;
+    background: var(--red);
+    color: var(--ink);
+    font-size: 26px;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .go:focus-visible {
+    outline: 3px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  /* Wide screens: the page uses the full width, the questions go in columns
+     (two at 1920 px, three at 2560) and each Sí / No list in two, so the screen is not half empty. */
+  @media (min-width: 1400px) {
+    h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
+
+    .band {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+
+    .faq {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
+      column-gap: var(--space-64);
+    }
+  }
+
+  @media (min-width: 1800px) {
+    .yesno ul {
+      columns: 2;
+      column-gap: var(--space-32);
+    }
+
+    .yesno li {
+      break-inside: avoid;
+    }
+  }
+
+  @media (max-width: 1099.98px) {
+    .yesno {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .head {
+      gap: var(--space-16);
+      margin: var(--space-24) 0 var(--space-8);
+    }
+
+    h1 {
+      font-size: 74px;
+    }
+
+    .tag b {
+      font-size: 36px;
+    }
+
+    .band {
+      margin: var(--space-24) 0 var(--space-32);
+      padding: var(--space-16);
+      font-size: 24px;
+      line-height: 1.05;
+    }
+
+    .intro {
+      margin-bottom: var(--space-32);
+    }
+
+    .yes::before,
+    .no::before {
+      font-size: 96px;
+    }
+
+    .faq li {
+      grid-template-columns: 48px minmax(0, 1fr);
+      column-gap: var(--space-8);
+    }
+
+    .faq li::before {
+      font-size: 32px;
+    }
+
+    .faq h3 {
+      font-size: 28px;
+    }
+
+    .doubt h2 {
+      font-size: 36px;
+    }
+  }
+</style>
