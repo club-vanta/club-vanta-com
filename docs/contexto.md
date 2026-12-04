@@ -46,7 +46,7 @@ URLs de los posts:
 - https://mazmo.net/+eventos-reuniones-argentina/alter-tan-selmo-spring-break-qbl9je7buxk
 - https://mazmo.net/+eventos-reuniones-argentina/alter-san-telmo-d-i-s-c-r-e-e-t-wz2xfb4pt0s
 
-Los posts se leen con un browser que ejecute JS (Playwright); WebFetch solo devuelve el título.
+La página de un post necesita un browser que ejecute JS (WebFetch solo devuelve el título), pero el texto completo se lee sin browser desde la API de mazmo: `curl https://api.mazmo.net/communities/eventos-reuniones-argentina/threads/<slug-id>`, campo `event.description` (HTML). Así lo lee también el backend.
 
 ## Voz
 

@@ -37,6 +37,35 @@ Everything runs through devenv + direnv (Node 24, OpenTofu, Nix-built Chromium f
 - `npm run check` (typecheck, prettier, eslint), `npm run test:run` (Vitest), `npm run test:e2e` (builds with `CLOUDFLARE_ENV=e2e`, then Playwright at 1280 and 375 px with axe). Run all four plus `npm run build` before committing.
 - `npm run generate:api`: regenerates `src/api/types.ts` from the backend `openapi.json`. Do not edit that file by hand.
 
+## Traps and practices
+
+Learned while building the site. Each one cost time once.
+
+**Testing and checking**
+
+- Running `npx playwright test` directly reuses the last build: run `npm run test:e2e`, or `CLOUDFLARE_ENV=e2e npx astro build` first, or new pages return 404.
+- To see real data locally after e2e runs: stop the preview server, delete `.wrangler/state/v3/cache`, restart, and load the page with a fresh query string (`?r=1`). Otherwise the local cache, the running preview process, or the browser (pages send `max-age=60`) keeps showing the fake alters.
+- The e2e tests share one fake backend and one snapshot cache (`workers: 1`). Scenario `down` falls back to the snapshot an earlier test cached, so it does not give an empty page: to test an empty page, use `empty`.
+- The e2e teardown and `npm run preview` leave `workerd` and `astro preview` running. Find them with `pgrep -af "workerd|astro preview"` and kill them by PID before finishing.
+
+**Accessibility and CSS**
+
+- axe checks the contrast of `aria-hidden` text too. Draw decorative words with a pseudo-element and empty alt text (`content: "Sí" / ""`), as `/primera-vez` does.
+- Build composed strings in the frontmatter, not as adjacent `{}` expressions in markup: Astro leaves double spaces between them.
+- A grid item that is itself a grid needs `align-content: start` when it sits in a multi-column grid row; otherwise the shorter item spreads the extra height between its rows.
+- Long links in narrow columns (the footer) need `overflow-wrap: anywhere`.
+
+**Data and copy**
+
+- Excerpts come from the first paragraph of the mazmo post, and the backend reads them again on every sync, so fixing one in the DB does not last. To change one, add it to `src/lib/excerpts.ts`, with text copied word for word from the same post.
+- To read a mazmo post, use its API, no browser needed: `curl https://api.mazmo.net/communities/<community-without-+>/threads/<slug-id>`. The full text is in `event.description` (HTML).
+- Copy states only what the rules, `docs/contexto.md` or the club's posts say. Do not invent policies or promises.
+
+**Pull requests**
+
+- Workers Previews are built only for pull requests against `main`. A branch built on another unmerged branch still targets `main` and carries its commits: merge in order and rebase the next one onto `main` before merging it.
+- Every page change appends to `docs/decisiones.md`, so the second of two parallel pull requests conflicts there. Resolve by keeping both entries, in merge order.
+
 ## Where things live
 
 - `src/pages/index.astro` (home, server-rendered, reads alters), `src/pages/reglas.astro` (also server-rendered because of `output: "server"`; static text of `docs/reglas-v0.2.md`), `src/pages/musica.astro` (the Spotify playlist, link in `src/lib/playlist.ts`), `src/pages/alters.astro` (archive of every alter, server-rendered) and `src/pages/primera-vez.astro` (guide for a first alter, static text taken from the rules and `docs/contexto.md`).
