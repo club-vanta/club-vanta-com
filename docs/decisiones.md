@@ -159,3 +159,14 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 - **Viven en `workers.dev`** (`pr-<n>-club-vanta-com.krappramiro-jpg.workers.dev`), que agrega `X-Robots-Tag: noindex` solo. Producción sigue solo en los dominios propios (`workers_dev: false`); se prendió únicamente `preview_urls` (en `wrangler.jsonc` y en `infra/`).
 - **Leen el backend real.** Los Previews no heredan `vars`, así que el bloque `previews` de `wrangler.jsonc` las repite. El endpoint público es de solo lectura, así que no hay riesgo en compartirlo.
 - **Sin Previews para PRs de forks:** no reciben los secrets de Cloudflare.
+
+### Página de música (2026-12-04)
+
+- **`/musica` con la playlist de Spotify embebida.** Pedido del usuario, con el diseño a cargo de Claude. Sigue la estructura de `/reglas` (riel VANTA, link de vuelta, título condensado con la segunda línea en rojo, franja roja, intro) para que se lea como parte del mismo sitio.
+- **Un disco que sale de su funda.** El reproductor va dentro de una funda color papel; detrás asoma un vinilo hecho solo con CSS (surcos con `repeating-radial-gradient`, etiqueta roja con VANTA), al costado en escritorio y arriba en el celular. Gira solo la etiqueta: los surcos se ven iguales en cualquier ángulo y una caja cuadrada girando se salía de la página por las esquinas. Con `prefers-reduced-motion` no gira.
+- **La regla anti "look de IA" de `border-radius` ahora deja pasar los círculos (`50%`).** Lo que evita son las tarjetas con esquinas redondeadas; un disco tiene que ser redondo.
+- **El link de la playlist vive en `src/lib/playlist.ts`.** Los E2E responden al iframe de Spotify con una página vacía: prueban que se embebe la playlist correcta, no a Spotify.
+- **El shell de las páginas internas pasa a `src/layouts/Inner.astro`** (riel, link de vuelta y pie), compartido por `/reglas` y `/musica`, en vez de copiarlo.
+- **El pie suma una cuarta columna, "Música".**
+- **Es la playlist de lo que suena en los alters**, no una para escuchar antes o después de ir. Corrección del usuario: el texto ahora dice "La música que suena en el alter" y "Estas son las canciones que ponemos en los alters". Se sacó "¿Falta un tema? Mandanos un privado en mazmo", que no era algo que el club ofreciera.
+- **Desde 1400 px, texto y disco van lado a lado**, y el disco, el título y el reproductor crecen con el ancho (`--disc`, `clamp()`). Motivo: en 1440p la página quedaba con media pantalla vacía. Por debajo de 1400 px sigue en una columna, porque al lado el reproductor quedaba demasiado angosto. `Inner.astro` suma la prop `wide` para que esta página use todo el ancho; `/reglas` mantiene el ancho de lectura.
