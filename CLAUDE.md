@@ -16,6 +16,8 @@ Everything we decide, build, or learn that gives context goes into this file or 
 
 When a conversation settles something, update the matching file in the same turn.
 
+**Keep "Traps and practices" growing without being asked.** In every session, when something costs time that the code does not explain (a test that fails for a non-obvious reason, a tool that behaves unexpectedly, a check the user had to point out, a correction from the user about how to work), add one bullet to "Traps and practices" below, in the matching group, before finishing the task. Write the trap and the fix, not the story. Skip what is already there or already in `docs/decisiones.md`, and update a bullet instead of adding a near duplicate. Commit it with the work it came from, and say in the final report which bullets were added.
+
 ## What Club Vanta is
 
 A small, non-profit social club that organizes alters (social meetups in bars) for people on mazmo.net, a Spanish-language BDSM social network. Profile on mazmo: `@ClubVanta`. The same team builds Velvet (`velvet.club-vanta.com`, repo `../velvet`), an internal, open-source staff tool for alters used by several mazmo organizations. Velvet is not public; the site may mention it but must not present it as something visitors can use.
@@ -39,7 +41,7 @@ Everything runs through devenv + direnv (Node 24, OpenTofu, Nix-built Chromium f
 
 ## Traps and practices
 
-Learned while building the site. Each one cost time once.
+Learned while building the site. Each one cost time once. Every session adds to this list (see the rule above).
 
 **Testing and checking**
 
