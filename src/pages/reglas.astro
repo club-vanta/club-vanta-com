@@ -6,6 +6,7 @@ import RulesBlock from "../components/RulesBlock.astro";
 <Inner
   title="Reglas de convivencia · Club Vanta"
   description="Reglas de convivencia de los alters de Club Vanta, versión 0.2. Leerlas es obligatorio para entrar."
+  wide
 >
   <div class="head">
     <h1 class="cond">
@@ -78,23 +79,25 @@ import RulesBlock from "../components/RulesBlock.astro";
   </RulesBlock>
 
   <RulesBlock number="02" title="Compromiso">
-    <p class="note">
-      El alter no se puede hacer responsable de las decisiones personales de los
-      individuos. Seguramente podremos aconsejar, pero usted es responsable de
-      lo que haga o deje hacer.
-    </p>
-    <p class="note">
-      Recuerde que al anotarse al evento genera un compromiso que asumimos
-      recíproco: de los organizadores, al gestionar el espacio y prepararlo para
-      recibirlos, así como de los participantes, el de asistir.
-    </p>
-    <div class="penalty" data-testid="penalty">
-      <div class="n gothic">2</div>
-      <p>
-        La no asistencia y la rotura del compromiso se van a tener en cuenta, y
-        aquellos que acumulen <b>2 anotaciones en falso</b> van a ser
-        penalizados con la imposibilidad de anotarse durante <b>1 fecha</b>.
+    <div class="pledge">
+      <p class="note">
+        El alter no se puede hacer responsable de las decisiones personales de
+        los individuos. Seguramente podremos aconsejar, pero usted es
+        responsable de lo que haga o deje hacer.
       </p>
+      <p class="note">
+        Recuerde que al anotarse al evento genera un compromiso que asumimos
+        recíproco: de los organizadores, al gestionar el espacio y prepararlo
+        para recibirlos, así como de los participantes, el de asistir.
+      </p>
+      <div class="penalty" data-testid="penalty">
+        <div class="n gothic">2</div>
+        <p>
+          La no asistencia y la rotura del compromiso se van a tener en cuenta,
+          y aquellos que acumulen <b>2 anotaciones en falso</b> van a ser
+          penalizados con la imposibilidad de anotarse durante <b>1 fecha</b>.
+        </p>
+      </div>
     </div>
   </RulesBlock>
 
@@ -292,6 +295,44 @@ import RulesBlock from "../components/RulesBlock.astro";
 
   .closing b {
     color: var(--paper);
+  }
+
+  /* Wide screens: the page uses the full width, the title grows, and from
+     1700 px each list of rules reads in two columns, with the commitment
+     notes beside the penalty, so the screen is not half empty. */
+  @media (min-width: 1400px) {
+    .head h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
+
+    .must {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+  }
+
+  @media (min-width: 1700px) {
+    .rules {
+      columns: 2;
+      column-gap: var(--space-64);
+    }
+
+    .rules li {
+      break-inside: avoid;
+    }
+
+    .pledge {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      column-gap: var(--space-64);
+      align-items: start;
+    }
+
+    .pledge .penalty {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      margin-top: 0;
+    }
   }
 
   @media (max-width: 899.98px) {

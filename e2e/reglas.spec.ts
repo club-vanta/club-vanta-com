@@ -163,6 +163,18 @@ test.describe("/reglas", () => {
     }
   });
 
+  test("en pantallas anchas, las reglas van en dos columnas y llenan el ancho", async ({
+    page,
+  }, testInfo) => {
+    test.skip(isMobile(testInfo.project.name), "widths are set by hand");
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await page.goto("/reglas");
+    const list = page.locator(".rules").first();
+    await expect(list).toHaveCSS("column-count", "2");
+    const box = (await list.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(2560 - 100);
+  });
+
   test("sin scroll horizontal", async ({ page }) => {
     await page.goto("/reglas");
     const overflow = await page.evaluate(
