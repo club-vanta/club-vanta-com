@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  archiveId,
+  formatArchiveDate,
   formatNextDate,
   formatPastDate,
   selectAlters,
@@ -99,5 +101,31 @@ describe("tapeNames", () => {
       "Tan Selmo",
       "San Telmo",
     ]);
+  });
+});
+
+describe("formatArchiveDate", () => {
+  it("splits the date in Buenos Aires time", () => {
+    expect(formatArchiveDate("2026-11-19T23:30:00Z")).toEqual({
+      day: "19",
+      month: "nov",
+      year: "2026",
+      weekday: "jueves",
+    });
+  });
+
+  it("uses three letters for September too", () => {
+    expect(formatArchiveDate("2026-09-24T23:30:00Z").month).toBe("sep");
+  });
+
+  it("keeps the local day after midnight UTC", () => {
+    expect(formatArchiveDate("2026-11-20T02:30:00Z").day).toBe("19");
+  });
+});
+
+describe("archiveId", () => {
+  it("is the local date", () => {
+    expect(archiveId("2026-07-09T23:30:00Z")).toBe("alter-2026-07-09");
+    expect(archiveId("2026-11-20T02:30:00Z")).toBe("alter-2026-11-19");
   });
 });

@@ -58,3 +58,30 @@ export function tapeNames(alters: PublicAlter[]): string[] {
   for (const fixed of ["Tan Selmo", "San Telmo"]) names.add(fixed);
   return [...names];
 }
+
+/** The date of an alter in the archive: day and month large, the rest small. */
+export function formatArchiveDate(iso: string): {
+  day: string;
+  month: string;
+  year: string;
+  weekday: string;
+} {
+  const p = parts(iso, {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  return {
+    day: p.day,
+    month: p.month.toLowerCase().slice(0, 3),
+    year: p.year,
+    weekday: p.weekday.toLowerCase(),
+  };
+}
+
+/** Stable id for an alter on /alters, from its date in Buenos Aires. */
+export function archiveId(iso: string): string {
+  const p = parts(iso, { day: "2-digit", month: "2-digit", year: "numeric" });
+  return `alter-${p.year}-${p.month}-${p.day}`;
+}

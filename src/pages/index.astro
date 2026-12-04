@@ -1,5 +1,4 @@
 ---
-import { env } from "cloudflare:workers";
 import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
 import NextAlter from "../components/NextAlter.astro";
@@ -10,18 +9,10 @@ import Tape from "../components/Tape.astro";
 import PastAlters from "../components/PastAlters.astro";
 import Footer from "../components/Footer.astro";
 import { selectAlters, tapeNames } from "../lib/alters";
-import { getAlters } from "../lib/get-alters";
-import { cacheSnapshotStore } from "../lib/snapshot-cache";
+import { loadAlters } from "../lib/load-alters";
 
 const now = new Date();
-const { alters } = await getAlters({
-  fetchImpl: fetch,
-  store: cacheSnapshotStore(caches.default),
-  apiUrl: env.ALTERS_API_URL,
-  freshSeconds: Number(env.ALTERS_FRESH_SECONDS),
-  timeoutMs: 2500,
-  now,
-});
+const alters = await loadAlters(now);
 const { next, past } = selectAlters(alters, now);
 const covers = [
   ...new Set(

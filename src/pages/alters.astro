@@ -1,0 +1,414 @@
+---
+import Inner from "../layouts/Inner.astro";
+import {
+  archiveId,
+  formatArchiveDate,
+  selectAlters,
+  type PublicAlter,
+} from "../lib/alters";
+import { loadAlters } from "../lib/load-alters";
+
+const MAZMO = "https://mazmo.net/@ClubVanta";
+
+const now = new Date();
+const { next, past } = selectAlters(await loadAlters(now), now);
+const entries: { alter: PublicAlter; upcoming: boolean }[] = [
+  ...(next ? [{ alter: next, upcoming: true }] : []),
+  ...past.map((alter) => ({ alter, upcoming: false })),
+];
+const oldest = past.at(-1);
+const since = oldest ? formatArchiveDate(oldest.date) : null;
+const countLabel = [
+  past.length === 1 ? "fecha" : "fechas",
+  since && `desde ${since.month} ${since.year}`,
+]
+  .filter(Boolean)
+  .join(" ");
+
+/** The backend title, when it says more than the short name. */
+function subtitle(alter: PublicAlter): string | null {
+  const title = alter.title.trim();
+  const plain = (s: string) => s.toLowerCase().replace(/^alter\s+/, "");
+  return plain(title) === plain(alter.short_name) ? null : title;
+}
+
+Astro.response.headers.set("Cache-Control", "public, max-age=60");
+---
+
+<Inner
+  title="Alters · Club Vanta"
+  description="Todos los alters de Club Vanta, del más nuevo al más viejo: la fecha, el flyer y el post de mazmo de cada uno."
+>
+  <div class="head">
+    <h1 class="cond">
+      Todos los <em>alters</em>
+    </h1>
+    {past.length > 0 && (
+      <div class="tag" data-testid="count">
+        <b class="gothic">{past.length}</b>
+        {countLabel}
+      </div>
+    )}
+  </div>
+  <p class="band cond">Cada fecha, con su concepto y su flyer.</p>
+  <p class="intro">
+    Los alters que hicimos, del más nuevo al más viejo. El post de mazmo de cada
+    uno tiene el resto.
+  </p>
+
+  {entries.length === 0 ? (
+    <p class="empty" data-testid="archive-empty">
+      Ahora no pudimos traer los alters. Están todos en el perfil del club en
+      mazmo: <a href={MAZMO}>@ClubVanta</a>.
+    </p>
+  ) : (
+    <ol class="archive" data-testid="archive">
+      {entries.map(({ alter, upcoming }) => {
+        const date = formatArchiveDate(alter.date);
+        const sub = subtitle(alter);
+        return (
+          <li
+            id={archiveId(alter.date)}
+            class:list={["entry", { upcoming }]}
+            data-testid="archive-entry"
+          >
+            <p class="date">
+              <span class="day gothic">{date.day}</span>
+              <span class="month cond">
+                {date.month} {date.year}
+              </span>
+              <span class="weekday">{date.weekday}</span>
+            </p>
+            <div class="cover">
+              {/* Same as the home: the name sits behind the cover and shows
+                    when there is none or it fails to load. */}
+              <span class="blank cond" aria-hidden="true">
+                {alter.short_name}
+              </span>
+              {alter.cover_url && (
+                <img
+                  src={alter.cover_url}
+                  alt={`Flyer de ${alter.short_name}`}
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+            </div>
+            <div class="text">
+              {upcoming && <p class="next cond">Próximo</p>}
+              <h2 class="cond">{alter.short_name}</h2>
+              {sub && <p class="sub">{sub}</p>}
+              {alter.excerpt && (
+                <blockquote class="excerpt">{alter.excerpt}</blockquote>
+              )}
+              <a class="post" href={alter.mazmo_url}>
+                {upcoming ? "Anotate en el post" : "Ver el post en mazmo"}
+                <span aria-hidden="true"> →</span>
+              </a>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  )}
+</Inner>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 30px;
+    margin: 30px 0 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 130px;
+    line-height: 0.8;
+  }
+
+  h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--red);
+  }
+
+  .tag {
+    border: 2px solid var(--paper);
+    padding: 10px 14px;
+    text-align: center;
+    font-size: var(--text-small);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .tag b {
+    display: block;
+    font-size: 44px;
+    line-height: 0.9;
+  }
+
+  .band {
+    margin: 30px 0 50px;
+    background: var(--red);
+    color: var(--ink);
+    padding: 18px 24px;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .intro {
+    max-width: 44ch;
+    margin: 0 0 50px;
+    font-size: var(--text-intro);
+    line-height: 1.4;
+  }
+
+  .empty {
+    max-width: 52ch;
+    font-size: var(--text-lead);
+    line-height: 1.5;
+    color: var(--paper-soft);
+  }
+
+  .empty a,
+  .post {
+    color: var(--paper);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* One row per alter, like a ledger: the date large on the left, the
+     flyer, then what the alter was. */
+  .archive {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--paper);
+  }
+
+  .entry {
+    display: grid;
+    grid-template-columns: 150px 220px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+    padding: 40px 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: var(--space-24);
+  }
+
+  .date {
+    margin: 0;
+  }
+
+  .day {
+    display: block;
+    font-size: 130px;
+    line-height: 0.8;
+  }
+
+  .month {
+    display: block;
+    margin-top: var(--space-8);
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .weekday {
+    color: var(--mute);
+    font-size: var(--text-small);
+  }
+
+  .upcoming .day,
+  .upcoming .month {
+    color: var(--red);
+  }
+
+  .cover {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--ink-2);
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    filter: grayscale(1) brightness(0.75);
+    transition: filter 0.35s var(--ease-out);
+  }
+
+  .entry:hover img,
+  .entry:focus-within img,
+  .upcoming img {
+    filter: none;
+  }
+
+  .blank {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: var(--space-12);
+    border: 1px solid var(--line);
+    color: var(--mute);
+    font-size: 30px;
+    line-height: 0.9;
+    overflow-wrap: break-word;
+  }
+
+  .next {
+    display: inline-block;
+    margin: 0 0 var(--space-12);
+    padding: 6px 10px;
+    background: var(--red);
+    color: var(--ink);
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 64px;
+    line-height: 0.88;
+    overflow-wrap: break-word;
+  }
+
+  .sub {
+    margin: var(--space-8) 0 0;
+    color: var(--mute);
+    font-size: var(--text-small);
+  }
+
+  /* The post's own first line, in the club's words. */
+  .excerpt {
+    max-width: 48ch;
+    margin: var(--space-24) 0 0;
+    padding-left: var(--space-16);
+    border-left: 3px solid var(--red);
+    color: var(--paper-soft);
+    font-size: var(--text-lead);
+    line-height: 1.45;
+  }
+
+  .post {
+    display: inline-block;
+    margin-top: var(--space-24);
+    font-size: var(--text-body);
+    font-weight: 700;
+  }
+
+  .upcoming .post {
+    text-decoration-color: var(--red);
+    text-decoration-thickness: 2px;
+  }
+
+  @media (max-width: 1099.98px) {
+    .entry {
+      grid-template-columns: 110px 180px minmax(0, 1fr);
+      gap: var(--space-32);
+    }
+
+    .day {
+      font-size: 100px;
+    }
+
+    h2 {
+      font-size: 52px;
+    }
+  }
+
+  /* On a phone: the date on one line on top, then the flyer next to the
+     text. */
+  @media (max-width: 899.98px) {
+    .head {
+      gap: var(--space-16);
+      margin: var(--space-24) 0 var(--space-8);
+    }
+
+    h1 {
+      font-size: 74px;
+    }
+
+    .tag b {
+      font-size: 36px;
+    }
+
+    .band {
+      margin: var(--space-24) 0 var(--space-32);
+      padding: var(--space-16);
+      font-size: 24px;
+      line-height: 1.05;
+    }
+
+    .intro {
+      margin-bottom: var(--space-32);
+    }
+
+    .entry {
+      grid-template-columns: 112px minmax(0, 1fr);
+      grid-template-areas:
+        "date date"
+        "cover text";
+      gap: var(--space-16);
+      padding: var(--space-24) 0;
+    }
+
+    .date {
+      grid-area: date;
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-8);
+    }
+
+    .day {
+      font-size: 56px;
+    }
+
+    .month {
+      margin: 0;
+      font-size: 26px;
+    }
+
+    .cover {
+      grid-area: cover;
+    }
+
+    .text {
+      grid-area: text;
+    }
+
+    img {
+      filter: none;
+    }
+
+    .blank {
+      font-size: 20px;
+    }
+
+    .next {
+      font-size: 18px;
+    }
+
+    h2 {
+      font-size: 34px;
+    }
+
+    .excerpt {
+      margin-top: var(--space-12);
+      padding-left: var(--space-12);
+    }
+
+    .post {
+      margin-top: var(--space-12);
+    }
+  }
+</style>

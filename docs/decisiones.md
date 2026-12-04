@@ -170,3 +170,13 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 - **El pie suma una cuarta columna, "Música".**
 - **Es la playlist de lo que suena en los alters**, no una para escuchar antes o después de ir. Corrección del usuario: el texto ahora dice "La música que suena en el alter" y "Estas son las canciones que ponemos en los alters". Se sacó "¿Falta un tema? Mandanos un privado en mazmo", que no era algo que el club ofreciera.
 - **Desde 1400 px, texto y disco van lado a lado**, y el disco, el título y el reproductor crecen con el ancho (`--disc`, `clamp()`). Motivo: en 1440p la página quedaba con media pantalla vacía. Por debajo de 1400 px sigue en una columna, porque al lado el reproductor quedaba demasiado angosto. `Inner.astro` suma la prop `wide` para que esta página use todo el ancho; `/reglas` mantiene el ancho de lectura.
+
+### Archivo de alters (2026-12-04)
+
+- **`/alters` lista todos los alters, del más nuevo al más viejo**, con el próximo arriba marcado como "Próximo". Pedido del usuario entre las ideas de subpáginas; el diseño quedó a cargo de Claude. El endpoint público devuelve todos los alters, sin límite, así que el archivo crece solo.
+- **Una página, no una por alter.** El backend solo da nombre, fecha, flyer, link y la primera línea del post: no alcanza para llenar una página por fecha. Cada fila tiene un ancla estable con la fecha local (`#alter-2026-11-19`) para poder linkear una en particular.
+- **Fila tipo libro de actas:** el día grande en League Gothic, el flyer 3:4 y el texto. El flyer va en gris y se colorea al pasar el mouse, como en la home; el del próximo va siempre en color, y su fecha en rojo. En el celular la fecha va en una línea arriba y el flyer al lado del texto.
+- **El título del backend se muestra solo si dice algo más que el nombre corto** (sin contar un "Alter" adelante). Con los datos de hoy no aparece en ninguno.
+- **Sin numerar los alters.** El backend no tiene los primeros (el AA y el MD), así que un número de orden quedaría mal.
+- **Sin alters (o backend caído sin copia en caché),** la página responde 200 y manda al perfil de mazmo.
+- **La home linkea al archivo** desde "Alters pasados" ("Todos los alters →"). La carga de alters con la configuración del Worker pasa a `src/lib/load-alters.ts`, compartida por las dos páginas.
