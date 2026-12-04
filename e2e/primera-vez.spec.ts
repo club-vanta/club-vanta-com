@@ -14,6 +14,9 @@ test.describe("/primera-vez", () => {
       "NADIE NACE SABIENDO IR A UN ALTER.",
       { useInnerText: true },
     );
+    await expect(page.locator(".intro")).toHaveText(
+      "Si nunca viniste, esto es lo que tenés que saber.",
+    );
     await expect(
       page.getByRole("link", { name: "← club-vanta.com", exact: true }),
     ).toHaveAttribute("href", "/");
@@ -75,6 +78,20 @@ test.describe("/primera-vez", () => {
     } else {
       expect(no.x).toBeGreaterThanOrEqual(yes.x + yes.width);
     }
+  });
+
+  test("en pantallas anchas, las preguntas van en columnas y llenan el ancho", async ({
+    page,
+  }, testInfo) => {
+    test.skip(isMobile(testInfo.project.name), "widths are set by hand");
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await page.goto("/primera-vez");
+    const items = page.getByTestId("faq").locator("li");
+    const first = (await items.nth(0).boundingBox())!;
+    const second = (await items.nth(1).boundingBox())!;
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    const faq = (await page.getByTestId("faq").boundingBox())!;
+    expect(faq.x + faq.width).toBeGreaterThan(2560 - 100);
   });
 
   test("no depende del backend: con 'down' responde 200 igual", async ({

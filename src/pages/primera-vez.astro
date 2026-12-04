@@ -27,6 +27,7 @@ const NO = [
 <Inner
   title="Primera vez · Club Vanta"
   description="¿Nunca fuiste a un alter de Club Vanta? Cómo anotarte, qué se puede y qué no, la lista discreta y lo que más nos preguntan antes de la primera vez."
+  wide
 >
   <div class="head">
     <h1 class="cond">
@@ -37,10 +38,7 @@ const NO = [
     </div>
   </div>
   <p class="band cond">Nadie nace sabiendo ir a un alter.</p>
-  <p class="intro">
-    Si nunca viniste, esto es lo que nos preguntan antes de la primera vez. Lo
-    que no esté acá, preguntalo por privado.
-  </p>
+  <p class="intro">Si nunca viniste, esto es lo que tenés que saber.</p>
 
   <RulesBlock number="01" title="Sí y no">
     <div class="yesno">
@@ -301,6 +299,7 @@ const NO = [
     counter-increment: q;
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
+    align-content: start;
     column-gap: 10px;
     padding: 18px 0;
     border-bottom: 1px solid var(--line);
@@ -369,6 +368,35 @@ const NO = [
   .go:focus-visible {
     outline: 3px solid var(--paper);
     outline-offset: 3px;
+  }
+
+  /* Wide screens: the page uses the full width, the questions go in columns
+     (two at 1920 px, three at 2560) and each Sí / No list in two, so the screen is not half empty. */
+  @media (min-width: 1400px) {
+    h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
+
+    .band {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+
+    .faq {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
+      column-gap: var(--space-64);
+    }
+  }
+
+  @media (min-width: 1800px) {
+    .yesno ul {
+      columns: 2;
+      column-gap: var(--space-32);
+    }
+
+    .yesno li {
+      break-inside: avoid;
+    }
   }
 
   @media (max-width: 1099.98px) {

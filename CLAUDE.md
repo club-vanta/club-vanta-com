@@ -25,6 +25,7 @@ A small, non-profit social club that organizes alters (social meetups in bars) f
 - **Privacy first.** Never show attendee names, attendee counts tied to people, or photos of attendees. The rules ban doxxing and photos, and there is a discreet attendee list for people who must not be exposed.
 - **No em dashes** in copy, code, or docs.
 - **Avoid the generic AI look.** See "Design direction" in `docs/decisiones.md`.
+- **Use the screen on desktop.** Every page must fill wide screens (1920 and 2560 px), not sit in a reading-width column with the rest empty. Use `Inner` with `wide` and add a layout for `min-width: 1400px` (more columns, titles that grow with `clamp()`), as `/musica`, `/alters` and `/primera-vez` do. Keep long running text at a readable line length (`max-width` in `ch`) inside that wider layout. Check every new page at 1440 and 2560 px before calling it done.
 - **All Cloudflare infrastructure is declared in OpenTofu** (`tofu`, not `terraform`) under `infra/`. Never configure anything by hand in the Cloudflare UI. Follow the pattern in `../velvet/infra/`.
 - Copy is in Rioplatense Spanish (voseo), in the club's own voice. See `docs/contexto.md`.
 
