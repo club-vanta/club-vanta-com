@@ -38,7 +38,7 @@ Everything runs through devenv + direnv (Node 24, OpenTofu, Nix-built Chromium f
 
 ## Where things live
 
-- `src/pages/index.astro` (home, server-rendered, reads alters), `src/pages/reglas.astro` (also server-rendered because of `output: "server"`; static text of `docs/reglas-v0.2.md`), `src/pages/musica.astro` (the Spotify playlist, link in `src/lib/playlist.ts`) and `src/pages/alters.astro` (archive of every alter, server-rendered).
+- `src/pages/index.astro` (home, server-rendered, reads alters), `src/pages/reglas.astro` (also server-rendered because of `output: "server"`; static text of `docs/reglas-v0.2.md`), `src/pages/musica.astro` (the Spotify playlist, link in `src/lib/playlist.ts`), `src/pages/alters.astro` (archive of every alter, server-rendered) and `src/pages/primera-vez.astro` (guide for a first alter, static text taken from the rules and `docs/contexto.md`).
 - `src/components/`: one file per section. `src/layouts/Base.astro`: head, fonts, the script that removes broken cover images. `src/layouts/Inner.astro`: the shell of every page but the home (VANTA rail, back link, footer).
 - `src/lib/`: `alters.ts` (pick next and past alters, format dates), `get-alters.ts` and `snapshot-cache.ts` (fetch with timeout, cache fallback), `load-alters.ts` (wires them to the Worker env, used by every page that reads alters), `www-redirect.ts` (used by `src/middleware.ts`).
 - `src/styles/tokens.css`: the only place where colors and scale values are written. `tests/anti-ai-look.test.ts` enforces it.
