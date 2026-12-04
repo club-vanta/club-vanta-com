@@ -45,5 +45,5 @@ Everything runs through devenv + direnv (Node 24, OpenTofu, Nix-built Chromium f
 - `e2e/`: specs, `fake-backend.mjs` and `fixtures.mjs` (scenarios: with-next, no-next, down, slow, and more).
 - `public/`: logo SVGs, favicon, `robots.txt` (indexing allowed).
 - `wrangler.jsonc`: Worker config. `ALTERS_API_URL` points to the real backend; the `e2e` environment points to the fake one.
-- `infra/`: OpenTofu for the Worker and domains. Runbook, credentials and rollback in `infra/README.md`. `.github/workflows/`: `ci.yml` and `deploy.yml` (deploys after CI passes on `main`).
+- `infra/`: OpenTofu for the Worker and domains. Runbook, credentials and rollback in `infra/README.md`. `.github/workflows/`: `ci.yml`, `deploy.yml` (deploys after CI passes on `main`) and `preview.yml` (one Worker Preview per pull request on workers.dev, URL commented on the PR, deleted on close; Previews read vars only from the `previews` block of `wrangler.jsonc`).
 - `README.md`: the Spanish overview for the team.

@@ -35,7 +35,7 @@ Antes de abrir un PR: `npm run check`, `npm run test:run`, `npm run build` y `np
 
 ## Desplegar
 
-Cada push a `main` pasa por CI y, si todo pasa, `.github/workflows/deploy.yml` corre `npm run deploy`. La infraestructura de Cloudflare (el Worker y los dominios `club-vanta.com` y `www.club-vanta.com`) se declara con OpenTofu en `infra/`; nunca se configura a mano en el panel. El runbook del primer despliegue, las credenciales y el rollback están en [`infra/README.md`](infra/README.md).
+Cada push a `main` pasa por CI y, si todo pasa, `.github/workflows/deploy.yml` corre `npm run deploy`. Cada PR contra `main` sube además un Preview a `workers.dev` y comenta su URL en la PR (`.github/workflows/preview.yml`); se borra al cerrar la PR. La infraestructura de Cloudflare (el Worker y los dominios `club-vanta.com` y `www.club-vanta.com`) se declara con OpenTofu en `infra/`; nunca se configura a mano en el panel. El runbook del primer despliegue, las credenciales y el rollback están en [`infra/README.md`](infra/README.md).
 
 ## Más contexto
 

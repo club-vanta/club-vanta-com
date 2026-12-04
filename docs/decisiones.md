@@ -152,3 +152,10 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 ### Modo SSL de la zona en este repo (2026-11-29)
 
 - **`cloudflare_zone_setting.ssl` pasa a `infra/` de este repo.** Lo declaraba la parte de AWS de `../alter-tracker-backend`, que se dio de baja el 2026-11-29 cuando la API se mudó a Oracle Cloud. Motivo: es un ajuste de toda la zona `club-vanta.com`, no de la API, y destruirlo junto con AWS podía cambiar el modo para el sitio. Se sacó del state de ese repo y se importó acá sin cambios: sigue en `flexible`. Hoy no hay ningún origen que dependa de ese modo (el sitio es un Worker y la API entra por un Cloudflare Tunnel).
+
+### Preview por PR (2026-12-04)
+
+- **Cada PR contra `main` sube un Worker Preview** (`.github/workflows/preview.yml`, `npx wrangler preview --name pr-<número>`) y comenta la URL en la PR, igual que los previews de Cloudflare Pages de velvet. La URL queda fija mientras la PR siga abierta, se actualiza con cada push y el Preview se borra al cerrarla. Motivo: pedido del usuario, para ver cambios como el de jueves a viernes antes de mergear.
+- **Viven en `workers.dev`** (`pr-<n>-club-vanta-com.krappramiro-jpg.workers.dev`), que agrega `X-Robots-Tag: noindex` solo. Producción sigue solo en los dominios propios (`workers_dev: false`); se prendió únicamente `preview_urls` (en `wrangler.jsonc` y en `infra/`).
+- **Leen el backend real.** Los Previews no heredan `vars`, así que el bloque `previews` de `wrangler.jsonc` las repite. El endpoint público es de solo lectura, así que no hay riesgo en compartirlo.
+- **Sin Previews para PRs de forks:** no reciben los secrets de Cloudflare.
