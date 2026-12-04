@@ -81,12 +81,14 @@ describe("anti AI look", () => {
     expect(find(/Elevate|Seamless|Transformá|Descubrí el poder/gi)).toEqual([]);
   });
 
-  test("no border-radius except carnet", () => {
+  // Rounded cards are the look to avoid. A circle (50%, the record on
+  // /musica) is a shape, not a rounded corner, so it passes.
+  test("no border-radius except carnet and circles", () => {
     const radius = /border-radius\s*:\s*([^;}]+)/g;
     const offenders: string[] = [];
     for (const file of files) {
       for (const match of file.text.matchAll(radius)) {
-        if (/^0(?:px)?$/.test(match[1].trim())) continue;
+        if (/^(?:0(?:px)?|50%)$/.test(match[1].trim())) continue;
         const before = file.text.slice(0, match.index);
         const open = before.lastIndexOf("{");
         const selector = before.slice(

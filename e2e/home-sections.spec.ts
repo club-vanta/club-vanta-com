@@ -153,7 +153,7 @@ test.describe("resto de la home", () => {
       }
     });
 
-    test("pie: mazmo, Telegram y reglas", async ({ page }) => {
+    test("pie: mazmo, Telegram, reglas y música", async ({ page }) => {
       await page.goto("/");
       const footer = page.locator("footer");
       await expect(
@@ -174,6 +174,10 @@ test.describe("resto de la home", () => {
       await expect(footer).toContainText(
         "versión 0.2 · leerlas es obligatorio",
       );
+      await expect(
+        footer.getByRole("link", { name: "club-vanta.com/musica" }),
+      ).toHaveAttribute("href", "/musica");
+      await expect(footer).toContainText("la playlist de los alters");
     });
 
     test("sin scroll horizontal en ningún ancho", async ({

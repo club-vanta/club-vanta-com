@@ -1,0 +1,92 @@
+---
+import Base from "./Base.astro";
+import Footer from "../components/Footer.astro";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!-- Every page other than the home: the VANTA rail (vertical on desktop, a
+     band on top on mobile), the way back home, the page, and the footer. -->
+<Base title={title} description={description}>
+  <div class="page">
+    <div class="rail" data-testid="rail" aria-hidden="true">
+      <span class="gothic">VANTA</span>
+    </div>
+    <main>
+      <a class="back" href="/">
+        ← club-vanta.com
+      </a>
+      <slot />
+    </main>
+  </div>
+  <Footer />
+</Base>
+
+<style>
+  .page {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+
+  .rail {
+    position: relative;
+    border-right: 1px solid var(--line);
+  }
+
+  .rail span {
+    position: sticky;
+    top: var(--space-24);
+    display: block;
+    margin: 0 auto;
+    padding: var(--space-24) 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 150px;
+    line-height: 0.8;
+    color: var(--red);
+  }
+
+  main {
+    max-width: 1100px;
+    padding: 50px 60px 70px;
+  }
+
+  .back {
+    color: var(--mute);
+    font-weight: 700;
+    font-size: var(--text-small);
+    text-decoration: none;
+  }
+
+  @media (max-width: 899.98px) {
+    .page {
+      display: block;
+    }
+
+    .rail {
+      height: 110px;
+      overflow: hidden;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+    }
+
+    .rail span {
+      position: static;
+      writing-mode: horizontal-tb;
+      transform: none;
+      padding: var(--space-8) 0 0;
+      font-size: 150px;
+      line-height: 0.78;
+    }
+
+    main {
+      padding: var(--space-24) var(--space-16) var(--space-48);
+    }
+  }
+</style>
