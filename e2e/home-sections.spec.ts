@@ -34,9 +34,15 @@ test.describe("resto de la home", () => {
       const what = page.locator("#que-es");
       const lines = what.locator("h2 > span");
       await expect(lines).toHaveText(
-        ["UN BAR.", "UN JUEVES.", "GENTE CHARLANDO."],
+        ["UN BAR.", "UN JUEVES VIERNES.", "GENTE CHARLANDO."],
         { useInnerText: true },
       );
+      // The day changed: Thursday stays crossed out, Friday next to it.
+      await expect(lines.nth(1).locator("del")).toHaveText("jueves");
+      await expect(lines.nth(1).locator("ins")).toHaveText("viernes");
+      const hero = page.locator(".hero .sub > span").nth(1);
+      await expect(hero.locator("del")).toHaveText("jueves");
+      await expect(hero.locator("ins")).toHaveText("viernes");
       await expect(what).toContainText(
         "Nos juntamos a las 20.30 en un bar de San Telmo. Es gratis y es un espacio público: no se permiten prácticas.",
       );
