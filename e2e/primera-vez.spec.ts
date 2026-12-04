@@ -55,6 +55,9 @@ test.describe("/primera-vez", () => {
       main.getByRole("link", { name: "@ClubVanta" }),
     ).toHaveAttribute("href", "https://mazmo.net/@ClubVanta");
     await expect(
+      main.getByRole("link", { name: "club-vanta.com/alters" }),
+    ).toHaveAttribute("href", "/alters");
+    await expect(
       main.getByRole("link", { name: "Ver el próximo alter" }),
     ).toHaveAttribute("href", "/#proximo");
   });
