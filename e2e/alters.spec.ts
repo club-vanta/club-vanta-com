@@ -118,6 +118,36 @@ test.describe("/alters", () => {
     expect(text.x).toBeGreaterThanOrEqual(cover.x + cover.width);
   });
 
+  test("en pantallas anchas, dos columnas que llenan el ancho", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.skip(isMobile(testInfo.project.name), "widths are set by hand");
+    await setScenario(request, "no-next");
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await page.goto("/alters");
+    const entries = page.getByTestId("archive-entry");
+    const first = (await entries.nth(0).boundingBox())!;
+    const second = (await entries.nth(1).boundingBox())!;
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(Math.abs(second.y - first.y)).toBeLessThan(2);
+    expect(second.x + second.width).toBeGreaterThan(2560 - 100);
+  });
+
+  test("el extracto elegido a mano reemplaza al del backend", async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, "no-next");
+    await page.goto("/alters");
+    const fullContact = page
+      .getByTestId("archive-entry")
+      .filter({ hasText: "Full Contact" });
+    await expect(fullContact.locator(".excerpt")).toHaveText(
+      "Esta vez, Club Vanta entra en Full Contact.",
+    );
+  });
+
   test("sin scroll horizontal en ningún ancho", async ({
     page,
     request,

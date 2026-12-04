@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { PublicAlter } from "./alters";
+import { withExcerpt } from "./excerpts";
 import { getAlters } from "./get-alters";
 import { cacheSnapshotStore } from "./snapshot-cache";
 
@@ -13,5 +14,5 @@ export async function loadAlters(now: Date): Promise<PublicAlter[]> {
     timeoutMs: 2500,
     now,
   });
-  return alters;
+  return alters.map(withExcerpt);
 }

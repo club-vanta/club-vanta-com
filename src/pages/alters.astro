@@ -38,6 +38,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 <Inner
   title="Alters · Club Vanta"
   description="Todos los alters de Club Vanta, del más nuevo al más viejo: la fecha, el flyer y el post de mazmo de cada uno."
+  wide
 >
   <div class="head">
     <h1 class="cond">
@@ -51,10 +52,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
     )}
   </div>
   <p class="band cond">Cada fecha, con su concepto y su flyer.</p>
-  <p class="intro">
-    Los alters que hicimos, del más nuevo al más viejo. El post de mazmo de cada
-    uno tiene el resto.
-  </p>
 
   {entries.length === 0 ? (
     <p class="empty" data-testid="archive-empty">
@@ -152,19 +149,12 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
   }
 
   .band {
-    margin: 30px 0 50px;
+    margin: 30px 0 60px;
     background: var(--red);
     color: var(--ink);
     padding: 18px 24px;
     font-size: 30px;
     line-height: 1;
-  }
-
-  .intro {
-    max-width: 44ch;
-    margin: 0 0 50px;
-    font-size: var(--text-intro);
-    line-height: 1.4;
   }
 
   .empty {
@@ -311,6 +301,24 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
     text-decoration-thickness: 2px;
   }
 
+  /* Wide screens: the alters go in two columns and the title grows, so
+     the page is not half empty at 1920 px and up. */
+  @media (min-width: 1400px) {
+    h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
+
+    .band {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+
+    .archive {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(760px, 1fr));
+      column-gap: var(--space-64);
+    }
+  }
+
   @media (max-width: 1099.98px) {
     .entry {
       grid-template-columns: 110px 180px minmax(0, 1fr);
@@ -347,10 +355,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
       padding: var(--space-16);
       font-size: 24px;
       line-height: 1.05;
-    }
-
-    .intro {
-      margin-bottom: var(--space-32);
     }
 
     .entry {
