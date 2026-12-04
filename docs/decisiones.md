@@ -84,7 +84,7 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 ### Logo y tokens
 
 - **Logo vectorizado con potrace** desde `docs/mocks/vanta.jpg` (umbral 50 % sobre el doble de tamaño, `--turdsize 20`). Comparado lado a lado con el JPG: la V, la corona y el triángulo coinciden. `public/vanta.svg` y `public/vanta-mask.svg` son la silueta blanca sobre transparente (la máscara usa el canal alfa, no `mask-mode: luminance`); `public/favicon.svg` es el mismo trazo en rojo sobre negro.
-- **Tokens que el mock usa y el plan no listaba:** `--white` (título del hero con `mix-blend-mode: difference`), `--line` (`#2a2a2a`, bordes de la cinta) y `--mute-ink` (`#555555`, texto chico del carnet). Las sombras también son tokens (`--shadow-diag`, `--shadow-carnet`).
+- **Tokens que el mock usa y el plan no listaba:** `--white` (título del hero; hasta el 2026-12-04 con `mix-blend-mode: difference`), `--line` (`#2a2a2a`, bordes de la cinta) y `--mute-ink` (`#555555`, texto chico del carnet). Las sombras también son tokens (`--shadow-diag`, `--shadow-carnet`).
 - **Filtro anti look de IA:** `tests/anti-ai-look.test.ts` recorre `src/**/*.{astro,css,ts}` (sin `src/api/types.ts`). Los colores solo se permiten en `src/styles/tokens.css`.
 
 ### Hero y próximo alter
@@ -156,6 +156,8 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 ### Los alters pasan a los viernes (2026-12-04)
 
 - **"jueves" queda tachado en rojo con "viernes" al lado** en el hero ("jueves · 20.30 · gratis") y en "Un bar. Un jueves. Gente charlando.". La `description` de la home dice "los viernes" sin tachar, porque en un buscador el tachado no se ve. Pedido del usuario: que se note el cambio de día. Se marca con `<del>` y `<ins>`; el estilo está en `base.css`. Va en un PR sin mergear hasta que el cambio de fecha sea oficial.
+- **El tachado es una pincelada roja, no una línea.** Pedido del usuario: más artístico y dramático, como un trazo de pincel seco. Es `public/tachado.svg` (bordes irregulares, cerdas que dejan huecos, salpicaduras) usado como `mask` de un `::after` con `background: var(--red)`, así el color sigue saliendo de los tokens. Va inclinado -5° y mide 0,4 em de alto: con más tapa la palabra entera y ya no se lee qué cambió. "jueves" pasa a gris (`--mute-ink`, #555) para que pierda peso al lado de "viernes"; da 6,4:1 sobre el papel, así que axe sigue pasando.
+- **"CLUB SOCIAL." del hero deja de usar `mix-blend-mode: difference`** y queda en blanco sólido encima del muro. Motivo: el usuario veía las portadas "por encima" del título; con el blend, el blanco se invertía sobre las partes claras de cada portada. Reemplaza lo aprobado en el mock y la nota de Lighthouse de arriba, que lo dejaba como estaba.
 
 
 ### Preview por PR (2026-12-04)

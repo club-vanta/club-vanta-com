@@ -37,11 +37,24 @@ img {
 }
 
 /* A changed fact (the alters moved from Thursday to Friday): the old word
-   stays, crossed out in red, with the new one next to it. */
+   stays, grayed and crossed out with a red brush stroke, with the new one
+   next to it. The stroke is public/tachado.svg used as a mask, so its color
+   still comes from the tokens. */
 del {
-  text-decoration-line: line-through;
-  text-decoration-color: var(--red);
-  text-decoration-thickness: 0.12em;
+  position: relative;
+  color: var(--mute-ink);
+  text-decoration: none;
+}
+
+del::after {
+  content: "";
+  position: absolute;
+  inset: 50% -0.18em auto -0.14em;
+  height: 0.4em;
+  background: var(--red);
+  mask: url("/tachado.svg") center / 100% 100% no-repeat;
+  transform: translateY(-45%) rotate(-5deg);
+  pointer-events: none;
 }
 
 ins {
