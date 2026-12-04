@@ -156,3 +156,11 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 ### Los alters pasan a los viernes (2026-12-04)
 
 - **"jueves" queda tachado en rojo con "viernes" al lado** en el hero ("jueves · 20.30 · gratis") y en "Un bar. Un jueves. Gente charlando.". La `description` de la home dice "los viernes" sin tachar, porque en un buscador el tachado no se ve. Pedido del usuario: que se note el cambio de día. Se marca con `<del>` y `<ins>`; el estilo está en `base.css`. Va en un PR sin mergear hasta que el cambio de fecha sea oficial.
+
+
+### Preview por PR (2026-12-04)
+
+- **Cada PR contra `main` sube un Worker Preview** (`.github/workflows/preview.yml`, `npx wrangler preview --name pr-<número>`) y comenta la URL en la PR, igual que los previews de Cloudflare Pages de velvet. La URL queda fija mientras la PR siga abierta, se actualiza con cada push y el Preview se borra al cerrarla. Motivo: pedido del usuario, para ver cambios como el de jueves a viernes antes de mergear.
+- **Viven en `workers.dev`** (`pr-<n>-club-vanta-com.krappramiro-jpg.workers.dev`), que agrega `X-Robots-Tag: noindex` solo. Producción sigue solo en los dominios propios (`workers_dev: false`); se prendió únicamente `preview_urls` (en `wrangler.jsonc` y en `infra/`).
+- **Leen el backend real.** Los Previews no heredan `vars`, así que el bloque `previews` de `wrangler.jsonc` las repite. El endpoint público es de solo lectura, así que no hay riesgo en compartirlo.
+- **Sin Previews para PRs de forks:** no reciben los secrets de Cloudflare.

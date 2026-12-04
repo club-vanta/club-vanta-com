@@ -13,13 +13,16 @@ resource "cloudflare_worker" "site" {
   name       = "club-vanta-com"
 
   # Mirror wrangler.jsonc (observability.enabled = true, workers_dev = false,
-  # preview_urls = false) so that `wrangler deploy` and OpenTofu agree.
+  # preview_urls = true) so that `wrangler deploy` and OpenTofu agree. Previews
+  # (one per pull request, see .github/workflows/preview.yml) live on
+  # workers.dev, which adds X-Robots-Tag: noindex; production stays only on
+  # the custom domains.
   observability = {
     enabled = true
   }
   subdomain = {
     enabled          = false
-    previews_enabled = false
+    previews_enabled = true
   }
 
   # Every `wrangler deploy` adds the tag "cf:service=club-vanta-com". Without
