@@ -20,7 +20,7 @@ test.describe("/musica", () => {
       useInnerText: true,
     });
     await expect(page.locator(".band")).toHaveText(
-      "PONELA ANTES DE VENIR. O DESPUÉS.",
+      "LA MÚSICA QUE SUENA EN EL ALTER.",
       { useInnerText: true },
     );
     await expect(
@@ -44,10 +44,6 @@ test.describe("/musica", () => {
       "href",
       `https://open.spotify.com/playlist/${PLAYLIST_ID}`,
     );
-    await expect(page.getByRole("link", { name: "mazmo" })).toHaveAttribute(
-      "href",
-      "https://mazmo.net/@ClubVanta",
-    );
   });
 
   test("el disco asoma: al costado en escritorio, arriba en mobile", async ({
@@ -63,6 +59,20 @@ test.describe("/musica", () => {
         sleeve.x + sleeve.width + 100,
       );
     }
+  });
+
+  test("en pantallas anchas, texto y disco van lado a lado y llenan el ancho", async ({
+    page,
+  }, testInfo) => {
+    test.skip(isMobile(testInfo.project.name), "widths are set by hand");
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    await page.goto("/musica");
+    const text = (await page.locator(".text").boundingBox())!;
+    const stage = (await page.locator(".stage").boundingBox())!;
+    expect(stage.x).toBeGreaterThanOrEqual(text.x + text.width);
+    expect(stage.y).toBeLessThan(text.y + text.height);
+    // The stage reaches the right side of the screen, past the padding.
+    expect(stage.x + stage.width).toBeGreaterThan(2560 - 100);
   });
 
   test("el disco no gira con movimiento reducido", async ({ page }) => {

@@ -5,9 +5,12 @@ import Footer from "../components/Footer.astro";
 interface Props {
   title: string;
   description: string;
+  /** Use the full width (pages built on a wide layout, like /musica);
+   *  otherwise the page keeps a reading width. */
+  wide?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, wide = false } = Astro.props;
 ---
 
 <!-- Every page other than the home: the VANTA rail (vertical on desktop, a
@@ -17,7 +20,7 @@ const { title, description } = Astro.props;
     <div class="rail" data-testid="rail" aria-hidden="true">
       <span class="gothic">VANTA</span>
     </div>
-    <main>
+    <main class:list={{ wide }}>
       <a class="back" href="/">
         ← club-vanta.com
       </a>
@@ -54,6 +57,10 @@ const { title, description } = Astro.props;
   main {
     max-width: 1100px;
     padding: 50px 60px 70px;
+  }
+
+  main.wide {
+    max-width: none;
   }
 
   .back {

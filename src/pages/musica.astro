@@ -1,57 +1,65 @@
 ---
 import Inner from "../layouts/Inner.astro";
 import { playlistEmbedUrl, playlistUrl } from "../lib/playlist";
-
-const MAZMO = "https://mazmo.net/@ClubVanta";
 ---
 
 <Inner
   title="Música · Club Vanta"
-  description="La playlist de Club Vanta en Spotify: la música de los alters, para escuchar cuando quieras."
+  description="La playlist de Club Vanta en Spotify: las canciones que suenan en los alters."
+  wide
 >
-  <div class="head">
-    <h1 class="cond">
-      Lo que <em>suena</em>
-    </h1>
-    <div class="tag">
-      <b class="gothic">Lado A</b>playlist en Spotify
+  <div class="layout">
+    <div class="text">
+      <div class="head">
+        <h1 class="cond">
+          Lo que <em>suena</em>
+        </h1>
+        <div class="tag">
+          <b class="gothic">Lado A</b>playlist del alter
+        </div>
+      </div>
+      <p class="band cond">La música que suena en el alter.</p>
+      <p class="intro">
+        Estas son las canciones que ponemos en los alters, de fondo mientras
+        charlamos en el bar. Si un tema te quedó dando vueltas, está acá.
+      </p>
+      <a class="open cond" href={playlistUrl}>
+        Abrir en Spotify
+      </a>
     </div>
-  </div>
-  <p class="band cond">Ponela antes de venir. O después.</p>
-  <p class="intro">
-    La música de Club Vanta, en una playlist. Para el viaje al bar, para la
-    previa en casa o para seguir con el alter puesto cuando ya volviste.
-  </p>
 
-  <div class="stage">
-    <div class="record" data-testid="record" aria-hidden="true">
-      <div class="label">
-        <span class="gothic">VANTA</span>
+    <div class="stage">
+      <div class="record" data-testid="record" aria-hidden="true">
+        <div class="label">
+          <span class="gothic">VANTA</span>
+        </div>
+      </div>
+      <div class="sleeve">
+        <iframe
+          title="Playlist de Club Vanta en Spotify"
+          src={playlistEmbedUrl}
+          width="100%"
+          height="352"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
       </div>
     </div>
-    <div class="sleeve">
-      <iframe
-        title="Playlist de Club Vanta en Spotify"
-        src={playlistEmbedUrl}
-        width="100%"
-        height="352"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        loading="lazy"
-      ></iframe>
-    </div>
-  </div>
-
-  <div class="after">
-    <a class="open cond" href={playlistUrl}>
-      Abrir en Spotify
-    </a>
-    <p>
-      ¿Falta un tema? Mandanos un privado en <a href={MAZMO}>mazmo</a>.
-    </p>
   </div>
 </Inner>
 
 <style>
+  /* Text, then the record in its sleeve. On wide screens they sit side by
+     side and the record grows with the screen, so the page is not half
+     empty at 1440p and up. */
+  .layout {
+    --disc: 400px;
+  }
+
+  .text {
+    max-width: 1000px;
+  }
+
   .head {
     display: flex;
     flex-wrap: wrap;
@@ -99,17 +107,33 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
 
   .intro {
     max-width: 44ch;
-    margin: 0 0 60px;
+    margin: 0 0 var(--space-32);
     font-size: var(--text-intro);
     line-height: 1.4;
   }
 
+  .open {
+    display: inline-block;
+    padding: 14px 22px;
+    background: var(--red);
+    color: var(--ink);
+    font-size: 26px;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .open:focus-visible {
+    outline: 3px solid var(--paper);
+    outline-offset: 3px;
+  }
+
   /* A record half out of its sleeve: the sleeve holds the player, the record
-     slides out to the right and spins while the page is open. */
+     slides out to the right. */
   .stage {
     position: relative;
-    max-width: 920px;
-    padding-right: 220px;
+    max-width: calc(700px + var(--disc) * 0.55);
+    margin-top: 60px;
+    padding-right: calc(var(--disc) * 0.55);
   }
 
   .sleeve {
@@ -130,7 +154,7 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
     position: absolute;
     top: 50%;
     right: 0;
-    width: 400px;
+    width: var(--disc);
     aspect-ratio: 1;
     display: grid;
     place-items: center;
@@ -168,7 +192,7 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
   }
 
   .label span {
-    font-size: 40px;
+    font-size: calc(var(--disc) * 0.1);
     line-height: 1;
     color: var(--ink);
     /* Clear of the spindle hole in the middle. */
@@ -187,40 +211,35 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
     }
   }
 
-  .after {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-24) var(--space-32);
-    margin-top: var(--space-48);
-    font-size: var(--text-body);
-    color: var(--paper-soft);
-  }
+  @media (min-width: 1400px) {
+    .layout {
+      --disc: clamp(400px, 24vw, 640px);
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-64);
+      align-items: center;
+    }
 
-  .after p {
-    margin: 0;
-  }
+    h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
 
-  .after a {
-    color: var(--paper);
-    text-underline-offset: 3px;
-  }
+    .stage {
+      max-width: none;
+      margin-top: 0;
+    }
 
-  .after .open {
-    padding: 14px 22px;
-    background: var(--red);
-    color: var(--ink);
-    font-size: 26px;
-    line-height: 1;
-    text-decoration: none;
-  }
-
-  .after .open:focus-visible {
-    outline: 3px solid var(--paper);
-    outline-offset: 3px;
+    /* Spotify's player takes any height; taller shows more songs. */
+    iframe {
+      height: clamp(352px, 24vw, 560px);
+    }
   }
 
   @media (max-width: 899.98px) {
+    .layout {
+      --disc: 260px;
+    }
+
     .head {
       gap: var(--space-16);
       margin: var(--space-24) 0 var(--space-8);
@@ -241,34 +260,22 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
       line-height: 1.05;
     }
 
-    .intro {
-      margin-bottom: var(--space-32);
-    }
-
     /* On a phone the record peeks out above the sleeve instead. */
     .stage {
+      margin-top: var(--space-48);
       padding: 130px 0 0;
     }
 
     .record {
       top: 0;
       right: 50%;
-      width: 260px;
       translate: 50% 0;
-    }
-
-    .label span {
-      font-size: 28px;
     }
 
     /* A thin sleeve edge: Spotify's player crops its own header under about
        320 px wide. */
     .sleeve {
       padding: var(--space-8);
-    }
-
-    .after {
-      margin-top: var(--space-32);
     }
   }
 </style>
