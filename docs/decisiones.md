@@ -152,3 +152,7 @@ Registro de lo que se decidió para club-vanta.com, en orden. Cada entrada dice 
 ### Modo SSL de la zona en este repo (2026-11-29)
 
 - **`cloudflare_zone_setting.ssl` pasa a `infra/` de este repo.** Lo declaraba la parte de AWS de `../alter-tracker-backend`, que se dio de baja el 2026-11-29 cuando la API se mudó a Oracle Cloud. Motivo: es un ajuste de toda la zona `club-vanta.com`, no de la API, y destruirlo junto con AWS podía cambiar el modo para el sitio. Se sacó del state de ese repo y se importó acá sin cambios: sigue en `flexible`. Hoy no hay ningún origen que dependa de ese modo (el sitio es un Worker y la API entra por un Cloudflare Tunnel).
+
+### Los alters pasan a los viernes (2026-12-04)
+
+- **"jueves" queda tachado en rojo con "viernes" al lado** en el hero ("jueves · 20.30 · gratis") y en "Un bar. Un jueves. Gente charlando.". La `description` de la home dice "los viernes" sin tachar, porque en un buscador el tachado no se ve. Pedido del usuario: que se note el cambio de día. Se marca con `<del>` y `<ins>`; el estilo está en `base.css`. Va en un PR sin mergear hasta que el cambio de fecha sea oficial.

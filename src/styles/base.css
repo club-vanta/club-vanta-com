@@ -35,3 +35,15 @@ img {
   font-family: var(--font-gothic);
   font-weight: 400;
 }
+
+/* A changed fact (the alters moved from Thursday to Friday): the old word
+   stays, crossed out in red, with the new one next to it. */
+del {
+  text-decoration-line: line-through;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 0.12em;
+}
+
+ins {
+  text-decoration: none;
+}
