@@ -5,11 +5,19 @@
   "compatibility_date": "2026-11-23",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
-  "preview_urls": false,
+  "preview_urls": true,
   "observability": { "enabled": true },
   "vars": {
     "ALTERS_API_URL": "https://api-alter-tracker.club-vanta.com",
     "ALTERS_FRESH_SECONDS": "900",
+  },
+  // Pull request Previews (.github/workflows/preview.yml). They inherit no
+  // vars from the top level, so they repeat them: same public backend.
+  "previews": {
+    "vars": {
+      "ALTERS_API_URL": "https://api-alter-tracker.club-vanta.com",
+      "ALTERS_FRESH_SECONDS": "900",
+    },
   },
   "env": {
     // Only for e2e tests: build with CLOUDFLARE_ENV=e2e to talk to the fake
