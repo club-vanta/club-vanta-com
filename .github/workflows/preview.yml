@@ -46,11 +46,14 @@ jobs:
         id: preview
         run: |
           set -o pipefail
-          npx wrangler preview --name "$PREVIEW_NAME" --json | tee preview.out
+          npx wrangler preview --name "$PREVIEW_NAME" --json > preview.out
           # Wrangler logs the redirected config and the module table to stdout
-          # before the JSON, so parse from the first line that opens it. With
+          # before the JSON, so parse from the first line that opens it. The
+          # JSON itself is not printed: it carries the uploader's email. With
           # Preview URLs off on the Worker, `urls` is empty and this fails.
+          sed '/^{/,$d' preview.out
           url="$(sed -n '/^{/,$p' preview.out | jq -er '.preview.urls[0]')"
+          echo "Preview: $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
