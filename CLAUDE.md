@@ -13,6 +13,7 @@ Everything we decide, build, or learn that gives context goes into this file or 
 - `docs/superpowers/specs/2026-11-23-club-vanta-web-design.md`: the approved design.
 - `docs/superpowers/plans/2026-11-23-backend-endpoint-publico.md`: plan for the public alters endpoint, executed in `../alter-tracker-backend`. Runs first.
 - `docs/superpowers/plans/2026-11-23-sitio.md`: plan for the site and its infra in this repo.
+- `docs/superpowers/specs/2026-12-08-registro-sin-mazmo-design.md`: draft design for `/anotate` (requests from people without mazmo), spanning the backend, Velvet and this repo.
 
 When a conversation settles something, update the matching file in the same turn.
 
@@ -62,6 +63,12 @@ Learned while building the site. Each one cost time once. Every session adds to 
 - Excerpts come from the first paragraph of the mazmo post, and the backend reads them again on every sync, so fixing one in the DB does not last. To change one, add it to `src/lib/excerpts.ts`, with text copied word for word from the same post.
 - To read a mazmo post, use its API, no browser needed: `curl https://api.mazmo.net/communities/<community-without-+>/threads/<slug-id>`. The full text is in `event.description` (HTML).
 - Copy states only what the rules, `docs/contexto.md` or the club's posts say. Do not invent policies or promises.
+- Before a design claims what the backend can detect or do (for example, "flag a banned phone"), check `../alter-tracker-backend/app/models/models.py` and the sync in `app/services/sync.py`: guests are global and identified by mazmo, bans point to a guest, and the sync cancels every non-walk-in RSVP missing from mazmo.
+
+**Specs and plans**
+
+- The user does not read specs or plans. After writing or changing one, have an AI agent review it against the real code before treating it as ready, fix what holds up, and report to the user only the decisions that are theirs and a short summary. Never ask "do you want to read it first?".
+- Cross-repo cutovers (backend plus Velvet): a short Velvet outage announced as maintenance is fine, so plan one cutover, not expand and contract phases. Merging Velvet to `main` deploys it (Cloudflare Pages), so "merge without deploying" is not an option.
 
 **Pull requests**
 
