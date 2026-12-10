@@ -1820,7 +1820,7 @@ En el log del job "Create or update the Preview", ninguna advertencia de binding
 
 ### Task C7: La regla de mazmo cambia con `/anotate`
 
-El club decidió (2026-12-10) cambiar la regla que prohíbe participar sin perfil de mazmo. El cambio sale en la misma PR que `/anotate`, nunca antes: sin el form, la regla nueva prometería algo que no existe. Todo el texto queda `COPY PROVISORIO` hasta que lo apruebe el usuario.
+El club decidió (2026-12-10) cambiar la regla que prohíbe participar sin perfil de mazmo. El cambio sale en la misma PR que `/anotate`, nunca antes: sin el form, la regla nueva prometería algo que no existe. La regla y el carnet ya están aprobados; el párrafo de `/primera-vez` queda `COPY PROVISORIO` hasta que lo apruebe el usuario.
 
 **Files:**
 - Modify: `src/pages/reglas.astro:42` (la regla)
@@ -1830,10 +1830,10 @@ El club decidió (2026-12-10) cambiar la regla que prohíbe participar sin perfi
 - Test: los e2e que ya cubren `/reglas`, `/primera-vez` y la home (`grep -rn "perfil" e2e tests`), ajustados al texto nuevo.
 
 **Texto propuesto (provisorio):**
-- Regla: "Para participar hay que tener perfil en mazmo.net, o pedir tu lugar en club-vanta.com/anotate y que el staff lo apruebe."
+- Regla (aprobada por el usuario el 2026-12-10, va tal cual): "Para participar hay que tener perfil en mazmo.net, o pedir tu lugar en club-vanta.com/anotate y que el staff lo apruebe."
 - `/primera-vez`, "¿Cómo me anoto?": se mantiene el párrafo de mazmo y se suma: "Si no tenés mazmo, pedí tu lugar en `/anotate` (link). El staff revisa cada pedido y, si va, te escribe por WhatsApp."
 - `/primera-vez`, lista "No": se saca "Venir sin perfil en mazmo." Si la grilla queda despareja con cinco ítems, se revisa a 375, 1440 y 2560 px; no se inventa un ítem nuevo.
-- Carnet: "Perfil en mazmo" pasa a "Anotado"; la línea chica, "Por mazmo o por club-vanta.com/anotate".
+- Carnet (aprobado por el usuario el 2026-12-10, va tal cual): "Perfil en mazmo" pasa a "Anotado"; la línea chica, "Por mazmo o por club-vanta.com/anotate".
 
 - [ ] **Step 1:** ajustar los tests e2e al texto nuevo y verlos fallar (`direnv exec . npm run test:e2e`).
 - [ ] **Step 2:** cambiar los cuatro archivos.
