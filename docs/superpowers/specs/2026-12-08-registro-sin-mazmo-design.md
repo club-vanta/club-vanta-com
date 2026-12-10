@@ -176,4 +176,4 @@ Cada paso de backend se puede desplegar solo: `is_walkin` derivado mantiene a Ve
 
 1. **Desde qué WhatsApp sale el mensaje:** un número compartido del club o el de cada STAFF. No bloquea: el botón `wa.me` sirve para los dos.
 2. **Texto del mensaje de aprobación** y copy de `/anotate`.
-3. **Las reglas prohíben venir sin perfil de mazmo.** `docs/reglas-v0.2.md:17` dice "No sé permitirá la participación de gente que no tenga un perfil en mi mazmo.net", y `/primera-vez` lo repite ("Venir sin perfil en mazmo", `src/pages/primera-vez.astro:22`, y la sección de la línea 90). `/anotate` pide aceptar esas reglas. Antes de publicar `/anotate`, el club cambia esa regla (y `/reglas` y `/primera-vez` con ella) o el form no se publica. Bloquea solo el deploy del sitio, no el backend ni Velvet.
+3. **Resuelta (2026-12-10): el club cambia la regla que prohíbe venir sin perfil de mazmo.** El cambio en `/reglas`, `/primera-vez` y el carnet de la home sale junto con `/anotate` (Task C7 del plan). El texto nuevo lo aprueba el usuario.
