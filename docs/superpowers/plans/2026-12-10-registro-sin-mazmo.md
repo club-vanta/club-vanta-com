@@ -58,7 +58,7 @@ Nombres exactos que usan las tres partes del plan. Ninguna parte los cambia sin 
 
 **Eventos:** `EventLogPublic` suma `actor_token: {"id": uuid, "name": str} | null`.
 
-**Lock por org:** helper `lock_org(session, org_id)` en `app/services/org_lock.py` que ejecuta `SELECT pg_advisory_xact_lock(<int64 derivado del uuid de la org>)`. Lo llaman `_sync_rsvps` (una sola transacción), la fusión y la aprobación.
+**Lock por org:** helper `lock_org(session, org_id)` en `app/services/org_lock.py` que ejecuta `SELECT pg_advisory_xact_lock(<int64 derivado del uuid de la org>)`. Lo llaman `_sync_rsvps` (una sola transacción), el PATCH del guest cuando cambia `phone`, la fusión y la aprobación.
 
 **Endpoint público:** `PublicAlter` suma `id: uuid` y `accepts_registrations: bool`.
 
@@ -248,7 +248,9 @@ git commit -m "feat(sync): per-org advisory lock, meetup sync writes in one tran
 - Modify: `tests/test_guest_org_integrity.py`, `tests/conftest.py` (`make_guest` suma `phone: str | None = None`)
 
 **Interfaces:**
+- Consumes: `lock_org`, `org_lock_key` (tarea A2).
 - Produces:
+  - `update_guest` toma `lock_org(session, org_id)` cuando el PATCH cambia `phone` (el número normalizado es distinto del actual, o se borra), antes de buscar si el número es de otro guest. Así una aprobación concurrente (tarea A9, que crea guests con teléfono bajo el mismo lock) no termina en un 500 contra `uq_guests_org_phone`. Un PATCH sin `phone`, o con el mismo número, no toma el lock.
   - `app/services/phone.py`:
     - `class InvalidPhoneError(ValueError)`.
     - `normalize_phone(raw: str) -> str`: E.164 o `InvalidPhoneError`. Algoritmo: `phonenumbers.parse(raw, "AR")` (un `NumberParseException` es inválido); si `not is_valid_number`, inválido; si `country_code == 54` y el número nacional no empieza con `9`, se antepone `9` (`parse("+549" + str(national_number))`) y tiene que dar `is_valid_number` y `number_type == PhoneNumberType.MOBILE`, si no es inválido; devuelve `format_number(..., E164)`. Así `+54 11 4444-5555` y `011 15 4444-5555` dan el mismo `+5491144445555`.
@@ -260,7 +262,7 @@ git commit -m "feat(sync): per-org advisory lock, meetup sync writes in one tran
 
 - [ ] **Step 1: Escribir los tests**
   - `tests/test_phone.py`:
-    - `test_normalize_phone_accepts_common_forms`, parametrizado (entrada, salida): `("011 15 4444-5555", "+5491144445555")`, `("11 15 4444-5555", "+5491144445555")`, `("+54 11 4444-5555", "+5491144445555")`, `("+54 9 11 4444-5555", "+5491144445555")`, `("+5491 1 4444  5555", "+5491144445555")`, `("0351 15 444-5555", "+5493514445555")`, `("+34 612 34 56 78", "+34612345678")`, `("+1 415 555 2671", "+14155552671")`.
+    - `test_normalize_phone_accepts_common_forms`, parametrizado (entrada, salida): `("011 15 4444-5555", "+5491144445555")`, `("11 15 4444-5555", "+5491144445555")`, `("+54 11 4444-5555", "+5491144445555")`, `("+54 9 11 4444-5555", "+5491144445555")`, `("+5491 1 4444  5555", "+5491144445555")`, `("0351 15 444-5555", "+5493514445555")`, `("+540111544445555", "+5491144445555")` (lo que manda el Worker del sitio, tarea C3), `("+34 612 34 56 78", "+34612345678")`, `("+1 415 555 2671", "+14155552671")`.
     - `test_normalize_phone_rejects`, parametrizado: `"15 4444-5555"` (sin código de área), `"1234"`, `"abc"`, `""`; cada uno lanza `InvalidPhoneError`.
     - `test_mask_phone_keeps_prefix_and_last_four`: `mask_phone("+5491144445555") == "+549******5555"`.
   - `tests/test_guest_org_integrity.py`: `test_same_phone_twice_in_one_org_fails` (`uq_guests_org_phone`, con el patrón `with pytest.raises(IntegrityError), session.begin_nested():`) y `test_same_phone_allowed_in_two_orgs`.
@@ -273,6 +275,7 @@ git commit -m "feat(sync): per-org advisory lock, meetup sync writes in one tran
     - `test_patch_phone_writes_event_without_full_number`: un `GUEST_PHONE_CHANGED` con `org_id`, `actor_id` del staff y `guest_id`; `"44445555" not in event.reason` y `"5555" in event.reason`.
     - `test_patch_same_phone_writes_no_event`: mandar el número que ya tiene (en otro formato) no crea evento.
     - `test_patch_phone_concurrent_conflict_returns_409`: `monkeypatch` de `session.commit` que lanza `IntegrityError` con `orig=SimpleNamespace(diag=SimpleNamespace(constraint_name="uq_guests_org_phone"))` y de `session.rollback` (no-op), con el otro guest ya creado; -> 409 `phone_taken` con su `guest_id`. Con otro nombre de constraint, el error se relanza.
+    - `test_patch_phone_waits_for_org_lock`: con el patrón de `test_merge_waits_for_org_lock` (tarea A4: segunda conexión con `pg_advisory_xact_lock(org_lock_key(org.id))`, `SET LOCAL lock_timeout = '200ms'`, `with pytest.raises(OperationalError), session.begin_nested():`), `client.patch(..., json={"phone": "011 15 4444-5555"})` lanza `OperationalError`; un PATCH con solo `{"displayname": "X"}` responde 200 aunque el lock esté tomado.
     - `test_guest_responses_include_phone`: `GET .../guests/{id}` y la lista de invitados del meetup traen `"phone"`.
   - `tests/test_migration_0029.py`: `test_upgrade_adds_phone_and_unique`, `test_downgrade_drops_phone`, `test_schema_matches_models_after_0029` (con `run_downgrades_after`/`run_upgrades_after` de la tarea A1).
 
@@ -283,7 +286,7 @@ Expected: FAIL (`phonenumbers` no instalado, `Guest.phone` no existe).
 
 - [ ] **Step 3: Implementar** `uv add "phonenumbers>=9.0"`, `app/services/phone.py`, el modelo, `EventType.GUEST_PHONE_CHANGED = "GUEST_PHONE_CHANGED"`, y `0029_guest_phone.py` (`add_column("guests", sa.Column("phone", sa.String(16), nullable=True))` y `create_unique_constraint("uq_guests_org_phone", "guests", ["org_id", "phone"])`; el downgrade los borra).
 
-- [ ] **Step 4: Implementar el PATCH.** En `update_guest`, si `"phone" in payload.model_fields_set`: `None` borra; si no, `normalize_phone` (un `InvalidPhoneError` es `HTTPException(422, detail="invalid_phone")`). Si el número normalizado es igual al actual, no hace nada. Si es de otro guest de la org (`select(Guest).where(Guest.org_id == org_id, Guest.phone == phone, Guest.id != guest_id)`), 409 `phone_taken`. Si cambia, `EventLog(GUEST_PHONE_CHANGED, org_id, actor_id, guest_id, reason=f"Phone set to {mask_phone(phone)}")` o `reason="Phone cleared"`. El `commit` va en `try/except IntegrityError`: si `violated_constraint(exc) == "uq_guests_org_phone"`, rollback, se busca el dueño actual y 409 `phone_taken`; si no, se relanza. El log de la acción usa `mask_phone`. `_meetup_guest_public` pasa `phone=guest.phone`. Actualizar el docstring de `update_guest` y el de la ruta en el docstring del módulo.
+- [ ] **Step 4: Implementar el PATCH.** En `update_guest`, si `"phone" in payload.model_fields_set`: `None` borra; si no, `normalize_phone` (un `InvalidPhoneError` es `HTTPException(422, detail="invalid_phone")`). Si el número normalizado es igual al actual, no hace nada. Si cambia (o se borra), `lock_org(session, org_id)` antes de seguir. Si es de otro guest de la org (`select(Guest).where(Guest.org_id == org_id, Guest.phone == phone, Guest.id != guest_id)`), 409 `phone_taken`. Si cambia, `EventLog(GUEST_PHONE_CHANGED, org_id, actor_id, guest_id, reason=f"Phone set to {mask_phone(phone)}")` o `reason="Phone cleared"`. El `commit` va en `try/except IntegrityError`: si `violated_constraint(exc) == "uq_guests_org_phone"`, rollback, se busca el dueño actual y 409 `phone_taken`; si no, se relanza. El log de la acción usa `mask_phone`. `_meetup_guest_public` pasa `phone=guest.phone`. Actualizar el docstring de `update_guest` y el de la ruta en el docstring del módulo.
 
 - [ ] **Step 5: Correr y ver que pasan**
 
@@ -301,7 +304,7 @@ git commit -m "feat(guests): phone per guest, unique per org, normalized to E.16
 
 **Files:**
 - Create: `app/services/guest_merge.py`
-- Modify: `app/models/models.py` (`EventType` suma `GUESTS_MERGED`)
+- Modify: `app/models/models.py` (`EventType` suma `GUESTS_MERGED`; `OrganizationBan.__table_args__` :551-558 suma la `UniqueConstraint` que producción ya tiene)
 - Modify: `app/schemas/guests.py` (`MergeGuestsRequest`), `app/schemas/__init__.py`
 - Modify: `app/routers/guests.py` (ruta nueva `POST /{keep_id:uuid}/merge`; 409 de `link_guest_to_mazmo` :497-506; docstring del módulo :8-17)
 - Modify: `app/openapi_examples/guests_examples.py` (`MERGE_GUESTS_REQUEST_EXAMPLES`, `MERGE_GUESTS_RESPONSES`, `LINK_MAZMO_RESPONSES` con el 409 nuevo)
@@ -315,6 +318,7 @@ git commit -m "feat(guests): phone per guest, unique per org, normalized to E.16
   - `@dataclass(frozen=True) class MergeSummary`: `rsvps_moved: int`, `rsvps_combined: int`, `ban: Literal["none", "moved", "combined"]`, `fields_from_absorb: tuple[str, ...]`.
   - `merge_guests(session: Session, *, org_id: uuid.UUID, keep: Guest, absorb: Guest, actor_id: int) -> MergeSummary`: no hace commit (el router lo hace, con el evento en el mismo commit). Supone que el caller ya tomó `lock_org`.
   - `MergeGuestsRequest(BaseModel)`: `absorb_id: uuid.UUID`.
+  - `OrganizationBan.__table_args__` suma `UniqueConstraint("org_id", "guest_id", name="uq_organization_bans_org_guest")`. Sin migración: la crean `alembic/versions/0012_organization_bans.py:40` y `0016_guest_identity_mazmo_optional.py:94`, y ninguna migración posterior la borra. Así la base de tests (`create_all`) también la tiene y `test_merge_both_banned_keeps_oldest_and_appends_reason` falla si la fusión mueve un ban antes de borrar el otro.
   - `POST /organizations/{org_id}/guests/{keep_id}/merge` -> 200 `GuestPublic` (el `keep`). 409 `{"detail": {"code": "merge_conflict", "field": ...}}`. 422 si `keep_id == absorb_id`. 404 si cualquiera de los dos no es de la org. Auth: `get_org_member`.
   - 409 de link-mazmo cuando la cuenta es de otro guest de la org: `{"detail": {"code": "mazmo_taken", "guest_id": "<uuid>"}}`. El 409 de "este guest ya está vinculado" (:485-493) y el de carrera (:546-555) siguen con `detail` string.
 
@@ -327,13 +331,14 @@ git commit -m "feat(guests): phone per guest, unique per org, normalized to E.16
   - `test_merge_guest_of_other_org_returns_404`: `keep` de `org` y `absorb` de otra org (y al revés); 404, sin el nombre del otro en `resp.text`.
   - `test_merge_moves_rsvps_history_and_events`: los RSVPs de `absorb` en meetups sin RSVP de `keep`, sus filas de `GuestDisplaynameHistory` y sus `EventLog` pasan a `keep.id`; ninguno queda con `guest_id` nulo.
   - `test_merge_keep_without_checkin_absorb_with_checkin` (el del spec): mismo meetup; `keep` con RSVP `WEB` sin check-in, `NORMAL`, sin pago; `absorb` con RSVP `MAZMO`, `has_arrived=True`, `arrival_time=T`, `arrival_order=3`, `has_paid=True`, `guest_type="INVITED"`. Queda una fila, de `keep`, con `has_arrived is True`, `arrival_time == T`, `arrival_order == 3`, `has_paid is True`, `guest_type == "INVITED"`, `source == "MAZMO"`, `cancelled_rsvp is False`.
-  - `test_merge_shared_meetup_without_checkins_keeps_keep_row`: `keep` con RSVP `MAZMO` cancelado y `rsvp_time=T`, `absorb` con RSVP `WEB` activo; queda la fila de `keep`, `rsvp_time == T`, `cancelled_rsvp is False`, `source == "MAZMO"`.
+  - `test_merge_shared_meetup_without_checkins_keeps_keep_row`: `keep` con RSVP `MAZMO` cancelado y `rsvp_time=T`, `absorb` con RSVP `WEB` activo; queda la fila de `keep`, `rsvp_time == T`, `cancelled_rsvp is False`, `source == "WEB"` (la única fila activa es `WEB`; un `MAZMO` cancelado no cuenta).
+  - `test_merge_shared_meetup_both_active_prefers_mazmo`: `keep` con RSVP `MAZMO` activo, `absorb` con RSVP `WEB` activo, ninguno llegó; queda la fila de `keep`, `cancelled_rsvp is False`, `source == "MAZMO"`.
   - `test_merge_both_checked_in_keeps_earliest_arrival`: llegadas `T+1h` (keep) y `T` (absorb); queda `arrival_time == T` y el `arrival_order` de `absorb`.
   - `test_merge_moves_ban_to_keep`: solo `absorb` baneado; el ban queda en `keep` con su `reason` y `banned_at`.
-  - `test_merge_both_banned_keeps_oldest_and_appends_reason`: bans en `T` (keep, "A" * 300) y `T-1d` (absorb, "B" * 300); queda un ban de `keep` con `banned_at == T - 1d`, `reason` empieza con `"B" * 300`, contiene `"A"` y `len(reason) == 500`.
+  - `test_merge_both_banned_keeps_oldest_and_appends_reason`: bans en `T` (keep, "A" * 300) y `T-1d` (absorb, "B" * 300); queda un ban de `keep` con `banned_at == T - 1d`, `reason` empieza con `"B" * 300`, contiene `"A"` y `len(reason) == 500`. Con la UNIQUE en el modelo, este test da `IntegrityError` si el `UPDATE` del ban viejo corre antes del `DELETE` del nuevo.
   - `test_merge_writes_guests_merged_event`: un `GUESTS_MERGED` con `org_id`, `actor_id` del staff, `guest_id == keep.id`, `str(absorb.id) in reason`, `len(reason) <= 500`, y sin el teléfono completo.
   - `test_merge_returns_401_without_auth`.
-  - `test_merge_waits_for_org_lock`: una segunda conexión toma `pg_advisory_xact_lock(org_lock_key(org.id))`; en la sesión del test `SET LOCAL lock_timeout = '200ms'`; `with pytest.raises(OperationalError), session.begin_nested(): merge_guests(...)` después de `lock_org` (llamar al service con el lock, como hace el router); la segunda conexión hace rollback en un `finally`.
+  - `test_merge_waits_for_org_lock`: una segunda conexión (`test_engine.connect()`) toma `pg_advisory_xact_lock(org_lock_key(org.id))`; en la sesión del test, `session.execute(text("SET LOCAL lock_timeout = '200ms'"))`; `with pytest.raises(OperationalError), session.begin_nested(): client.post(f"/organizations/{org.id}/guests/{keep.id}/merge", json={"absorb_id": str(absorb.id)}, headers=org_staff_headers)`. El `client` tiene `raise_server_exceptions=True` (`tests/conftest.py:195`), así que el `OperationalError` del `lock_org` de la ruta llega al test; el `begin_nested()` deja la sesión usable. Después, `absorb` sigue existiendo. La segunda conexión hace rollback y se cierra en un `finally`.
   - `test_sync_after_merge_keeps_rsvp_on_keep`: `absorb` creado por la sincronización (cuenta 111) con RSVP `MAZMO` al `meetup`; `keep` con teléfono y RSVP `WEB` al mismo meetup; fusionar y sincronizar de nuevo con `mock_mazmo` (lista 111): un solo guest con cuenta 111 en la org (`keep`), un RSVP suyo al meetup, `source == "MAZMO"`, no cancelado.
   - En `tests/test_guests.py`: `test_link_mazmo_to_account_of_other_guest_returns_mazmo_taken`: 409 con `detail == {"code": "mazmo_taken", "guest_id": str(existing.id)}`; y los tests existentes del 409 "ya vinculado" siguen leyendo un string.
 
@@ -357,16 +362,19 @@ winner = el que tiene has_arrived con arrival_time menor; si ninguno llego, el d
 loser = el otro
 valores = { has_paid/paid_at/paid_by_id: los del que pago si winner no pago,
             guest_type: el de loser si winner es NORMAL y loser no,
-            source: MAZMO si alguno es MAZMO, si no el de winner,
+            source: MAZMO si alguna fila activa (no cancelada) es MAZMO;
+                    si no, WEB si alguna fila activa es WEB; si no, el de winner,
             cancelled_rsvp: winner.cancelled and loser.cancelled }
 DELETE loser                                                 # libera la PK (meetup_id, guest_id)
 UPDATE winner SET <valores>, guest_id = keep.id              # nunca has_arrived
 # despues, el resto de los RSVPs de absorb:
 UPDATE meetup_rsvps SET guest_id = keep.id WHERE guest_id = absorb.id
-# 4. bans (en produccion hay uq_organization_bans_org_guest, 0016:94; el modelo no la tiene)
-si los dos: older, newer por banned_at; older.reason = f"{older.reason} | Merged ban: {newer.reason}"[:500]
-            DELETE newer; si older es de absorb, UPDATE guest_id = keep.id
-si solo absorb: UPDATE guest_id = keep.id
+# 4. bans (uq_organization_bans_org_guest: en produccion desde 0016:94, en el modelo desde esta tarea)
+si los dos: older, newer por banned_at; reason = f"{older.reason} | Merged ban: {newer.reason}"[:500]
+            session.execute(delete(OrganizationBan).where(OrganizationBan.id == newer.id))   # Core
+            session.flush()                                          # antes del UPDATE
+            UPDATE organization_bans SET reason = :reason, guest_id = keep.id WHERE id = older.id   # Core
+si solo absorb: UPDATE organization_bans SET guest_id = keep.id WHERE id = <ban de absorb>   # Core
 # 5. historial y eventos
 UPDATE guest_displayname_history SET guest_id = keep.id WHERE guest_id = absorb.id
 UPDATE event_log SET guest_id = keep.id WHERE guest_id = absorb.id
@@ -380,12 +388,19 @@ UPDATE event_log SET guest_id = keep.id WHERE guest_id = absorb.id
 Run: `uv run pytest tests/test_guest_merge.py tests/test_guests.py tests/test_sync.py tests/test_guest_org_isolation.py -v`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Verificar que la UNIQUE nueva del modelo no genera drift.** `test_upgraded_schema_matches_the_models` (`tests/test_migration_0027.py:581-590`) y los `test_schema_matches_models_after_*` de 0028 y 0029 comparan la base (armada con `create_all`, que ahora crea la UNIQUE, y que esas migraciones no tocan) contra el modelo; `test_alembic_autogenerate.py` usa el mismo `include_object`, que no filtra UNIQUE (`app/core/alembic_filters.py:19-31`).
+
+Run: `uv run pytest tests/test_migration_0027.py tests/test_migration_0028.py tests/test_migration_0029.py tests/test_alembic_autogenerate.py -v`
+Expected: PASS. Contra una base armada solo con migraciones, la autogeneración tampoco tiene que proponer crearla: se comprueba en la tarea A10, Step 2, con `uv run alembic check`.
+
+- [ ] **Step 7: Commit**
 
 ```bash
 git add app tests openapi.json
 git commit -m "feat(guests): merge two guests of an org under the org lock; link-mazmo 409 names the owner"
 ```
+
+- [ ] **Step 8: Aviso para la PR.** La descripción de la PR que lleve este commit a `main` (la de la tarea A10, Step 4, o una propia si esta tarea se mergea sola) dice: "Hasta que se despliegue la tarea B3 de Velvet, el Velvet de `main` muestra el mensaje genérico `failedLinkMazmo` para el 409 `mazmo_taken` de link-mazmo: `extractApiError` solo lee `detail` string (`velvet/src/api/errors.ts:83-85,103`) y el nuevo `detail` es un objeto. Vincular sigue frenado igual; solo se pierde el texto específico."
 
 ### Task A5: API tokens: modelo, formato, autenticación y `/api-tokens/verify`
 
@@ -609,7 +624,7 @@ git commit -m "feat(registrations): token-only request creation for the next ope
 **Files:**
 - Modify: `app/services/registrations.py`, `app/schemas/registrations.py`, `app/schemas/meetups.py:26-47` (`MeetupPublic`), `app/schemas/__init__.py`
 - Create: `app/routers/registration_requests.py`; Modify: `app/main.py`, `app/openapi_examples/registrations_examples.py`, `app/openapi_examples/meetups_examples.py`
-- Modify: `app/routers/meetups.py` (las 7 rutas con `response_model=MeetupPublic`: :214, :301-319, :325, :1155, :1244, :1308, :1368, :1423)
+- Modify: `app/routers/meetups.py`: las 7 rutas con `response_model=MeetupPublic` (`create_meetup` :216, `get_meetup` :327, `enable_payment_requirement` :1157, `update_meetup_location` :1246, `disable_payment_requirement` :1310, `finalize_meetup` :1370, `unfinalize_meetup` :1425) y la lista, `list_meetups` (`response_model=MeetupListResponse` :303, arma cada `MeetupPublic` en :318)
 - Create: `tests/test_registration_requests.py`
 - Modify: `tests/test_meetups.py`
 
@@ -643,7 +658,7 @@ git commit -m "feat(registrations): token-only request creation for the next ope
   - `test_approve_with_wrong_meetup_or_org_returns_404`: la solicitud de `m1` pedida bajo `m2` de la misma org; y un STAFF de otra org con su `org_id`: 404, y no se crea ningún guest.
   - `test_reject_only_changes_status`: `rejected`, `decided_by_id`, `decided_at`, un `REGISTRATION_REJECTED`; ningún guest ni RSVP.
   - `test_two_approvals_same_phone_create_one_guest` (Review Focus 4): dos solicitudes con el mismo teléfono en dos meetups abiertos de la org (insertadas con `make_registration_request`); aprobar las dos deja un guest con ese teléfono y dos RSVPs `WEB`.
-  - `test_approve_waits_for_org_lock`: con el patrón de `test_merge_waits_for_org_lock`, `approve_request` lanza `OperationalError` mientras otra conexión tiene el lock de la org.
+  - `test_approve_waits_for_org_lock`: con el patrón de `test_merge_waits_for_org_lock`, `client.post(".../registration-requests/{req.id}/approve", headers=org_staff_headers)` lanza `OperationalError` mientras otra conexión tiene `pg_advisory_xact_lock(org_lock_key(org.id))`; después del bloque, la solicitud sigue `pending` y no hay guest con ese teléfono.
   - En `tests/test_meetups.py`: `test_meetup_detail_and_list_include_pending_requests_count` (2 pendientes y 1 rechazada: `2` en `GET` del detalle y en la lista; `0` en otro meetup) y `test_finalize_response_has_zero_pending_after_expiring`.
 
 - [ ] **Step 2: Correr y ver que fallan**
@@ -651,22 +666,25 @@ git commit -m "feat(registrations): token-only request creation for the next ope
 Run: `uv run pytest tests/test_registration_requests.py tests/test_meetups.py -v`
 Expected: FAIL.
 
-- [ ] **Step 3: Implementar `approve_request`.** El orden evita un 500 contra `uq_guests_org_phone` y que dos STAFF decidan la misma solicitud:
+- [ ] **Step 3: Implementar `approve_request`.** El orden evita un 500 contra `uq_guests_org_phone` y que dos STAFF decidan la misma solicitud. Con el lock tomado, primero todas las lecturas y los errores; después las escrituras, que empiezan por el `UPDATE` con guarda. Ningún camino llama `session.rollback()`: en tests cerraría la transacción del fixture (`tests/conftest.py:161-175`), y no hace falta, porque cada error sale antes de la primera escritura. La ruta no hace commit cuando hay error; la transacción termina al cerrar la sesión y suelta los dos locks.
 
 ```python
 lock_org(session, org_id)
+# 1. lecturas, sin escribir nada
 req = select(RegistrationRequest).where(id == request_id, org_id == org_id, meetup_id == meetup_id).first()
 if req is None: raise RequestNotFoundError
+if req.status != 'pending': raise AlreadyDecidedError
 meetup = select(Meetup).where(Meetup.id == meetup_id).with_for_update(read=True).one()   # FOR SHARE, frente a finalize
 if meetup.is_finalized: raise MeetupFinalizedError
+guest = guest de la org con phone == req.phone                     # o None
+if guest is not None and tiene OrganizationBan en la org: raise GuestBannedError
+rsvp = RSVP de (meetup_id, guest.id) si guest existe, si no None
+# 2. escrituras: la primera es la guarda
 updated = UPDATE registration_requests SET status='approved', decided_by_id=:actor, decided_at=:now
           WHERE id=:id AND status='pending'
-if updated.rowcount == 0: session.rollback(); raise AlreadyDecidedError
-guest = guest de la org con phone == req.phone
+if updated.rowcount == 0: raise AlreadyDecidedError                 # sin rollback: todavia no se escribio nada
 if guest is None:
     guest = Guest(org_id, displayname=req.alias, phone=req.phone); history MANUAL_EDIT + GUEST_CREATED; flush
-elif tiene OrganizationBan en la org: session.rollback(); raise GuestBannedError
-rsvp = RSVP de (meetup_id, guest.id)
 if rsvp is None: insertar MeetupRsvp(source=WEB, rsvp_time=req.created_at, org_id, cancelled_rsvp=False)
 elif rsvp.cancelled_rsvp: UPDATE SET source='WEB', cancelled_rsvp=false     # sin tocar check-in ni pago
 # si esta activo, no se toca
@@ -674,9 +692,11 @@ req.guest_id = guest.id; EventLog(REGISTRATION_APPROVED, org_id, actor_id, guest
 session.commit()
 ```
 
-  `reject_request`: busca igual (404), `UPDATE ... SET status='rejected', decided_by_id, decided_at WHERE id AND status='pending'` (0 filas: `AlreadyDecidedError`), evento `REGISTRATION_REJECTED`, commit. El router convierte cada error del service en su 404 o 409.
+  La guarda del `UPDATE` sigue haciendo falta aunque se lea `req.status`: `reject_request` no toma `lock_org`, así que un rechazo puede entrar entre la lectura y la escritura. Con esto, `test_approve_banned_guest_returns_409` deja la solicitud `pending` (el error sale en las lecturas) y `test_decide_twice_returns_409` da `already_decided` en la segunda llamada (por la lectura de `req.status` o por la guarda).
 
-- [ ] **Step 4: Implementar `pending_requests_count`.** `_meetup_public` cuenta las pendientes de un meetup; las 7 rutas que devuelven `MeetupPublic` devuelven `_meetup_public(session, meetup)` en lugar del ORM. Los ejemplos de OpenAPI de meetups suman el campo.
+  `reject_request`: busca igual (404), `req.status != 'pending'` es `AlreadyDecidedError`, después `UPDATE ... SET status='rejected', decided_by_id, decided_at WHERE id AND status='pending'` (0 filas: `AlreadyDecidedError`, sin rollback), evento `REGISTRATION_REJECTED`, commit. El router convierte cada error del service en su 404 o 409.
+
+- [ ] **Step 4: Implementar `pending_requests_count`.** `_meetup_public` cuenta las pendientes de un meetup; las 7 rutas con `response_model=MeetupPublic` (lista en Files) devuelven `_meetup_public(session, meetup)` en lugar del ORM, y `list_meetups` (:318) arma cada `MeetupPublic` con el conteo de un solo `pending_requests_counts`. Un campo requerido obliga a todas: así Velvet puede escribir en su cache la respuesta de `finalize` o `location` sin perder el conteo. Los ejemplos de OpenAPI de meetups suman el campo.
 
 - [ ] **Step 5: Correr y ver que pasan**
 
@@ -703,11 +723,11 @@ Run: `PYTHONPATH=. uv run python scripts/generate_openapi.py && uv run ruff form
 Expected: todo verde. `git diff openapi.json` vacío (cada tarea ya lo commiteó), y el archivo tiene `RsvpSource`, `phone` en `GuestPublic`, `ApiToken`, `ApiTokenCreated`, `RegistrationRequestOut`, `pending_requests_count`, `accepts_registrations`, y el esquema de seguridad `ApiToken`.
 
 - [ ] **Step 2: Probar la cadena de migraciones contra una base descartable** (trap de migraciones del `CLAUDE.md`): crear `alter_event_tracker_chain`, `env DATABASE_URL=<url a esa base> uv run alembic upgrade 0027`, sembrar un RSVP walk-in con SQL, `env DATABASE_URL=... uv run alembic upgrade head`, y `env DATABASE_URL=... uv run alembic downgrade 0027`.
-Expected: el RSVP queda `WALKIN` después de subir y `is_walkin = true` después de bajar; sin errores. Borrar la base al terminar.
+Expected: el RSVP queda `WALKIN` después de subir y `is_walkin = true` después de bajar; sin errores. Antes de bajar, con la base en `head`: `env DATABASE_URL=... uv run alembic check` dice `No new upgrade operations detected.` (en particular, no propone crear `uq_organization_bans_org_guest`, que la tarea A4 sumó al modelo). Borrar la base al terminar.
 
-- [ ] **Step 3: Docs en el `CLAUDE.md` del backend.** En "Patrones de routers": un teléfono se normaliza solo con `normalize_phone` (`app/services/phone.py`) y se loguea con `mask_phone`; toda escritura que puede chocar con una fusión o una sincronización (fusión, aprobación, `_sync_rsvps`) empieza con `lock_org(session, org_id)` y hace un solo commit; las rutas de integraciones usan `require_token_permission(...)` y nunca `get_current_user`. En "Reglas importantes", la regla 2 suma que la sincronización solo cancela RSVPs `MAZMO` y pasa `WEB` a `MAZMO`, nunca `WALKIN`. En "Traps and practices", grupo "Migraciones", un bullet: "Los tests de una migración vieja (`test_migration_0027.py`) bajan primero las posteriores con `run_downgrades_after` (`tests/migration_helpers.py`): si no, su `downgrade()` corre sobre un esquema más nuevo (columnas que ya no existen, FKs que dependen de `uq_guests_id_org_id`). Cada migración nueva solo tiene que tener un `downgrade()` que funcione." Grupo "Tests", un bullet: "Un advisory lock de transacción en tests queda tomado hasta el final del test (el `commit` de la app no cierra la transacción del fixture). Para probar que una operación lo respeta, tomarlo desde una segunda conexión de `test_engine` y usar `SET LOCAL lock_timeout` con `session.begin_nested()`; las filas del test no son visibles desde esa conexión, así que los locks de fila se prueban mirando el SQL (`FOR SHARE`, `FOR UPDATE`)."
+- [ ] **Step 3: Docs en el `CLAUDE.md` del backend.** En "Patrones de routers": un teléfono se normaliza solo con `normalize_phone` (`app/services/phone.py`) y se loguea con `mask_phone`; toda escritura que puede chocar con una fusión o una sincronización (fusión, aprobación, cambio de teléfono, `_sync_rsvps`) empieza con `lock_org(session, org_id)` y hace un solo commit; las rutas de integraciones usan `require_token_permission(...)` y nunca `get_current_user`. En "Reglas importantes", la regla 2 suma que la sincronización solo cancela RSVPs `MAZMO` y pasa `WEB` a `MAZMO`, nunca `WALKIN`. En "Traps and practices", grupo "Migraciones", un bullet: "Los tests de una migración vieja (`test_migration_0027.py`) bajan primero las posteriores con `run_downgrades_after` (`tests/migration_helpers.py`): si no, su `downgrade()` corre sobre un esquema más nuevo (columnas que ya no existen, FKs que dependen de `uq_guests_id_org_id`). Cada migración nueva solo tiene que tener un `downgrade()` que funcione." Grupo "Tests", un bullet: "Un advisory lock de transacción en tests queda tomado hasta el final del test (el `commit` de la app no cierra la transacción del fixture). Para probar que una operación lo respeta, tomarlo desde una segunda conexión de `test_engine` y usar `SET LOCAL lock_timeout` con `session.begin_nested()`; las filas del test no son visibles desde esa conexión, así que los locks de fila se prueban mirando el SQL (`FOR SHARE`, `FOR UPDATE`)."
 
-- [ ] **Step 4: Review y PR.** Correr `/code-review` sobre el diff de la rama (regla 10 del `CLAUDE.md` del backend), corregir los hallazgos reales, y abrir el PR contra `main`. El cuerpo dice que cada commit se puede desplegar solo y que Velvet sigue andando con `is_walkin` derivado.
+- [ ] **Step 4: Review y PR.** Correr `/code-review` sobre el diff de la rama (regla 10 del `CLAUDE.md` del backend), corregir los hallazgos reales, y abrir el PR contra `main`. El cuerpo dice que cada commit se puede desplegar solo, que Velvet sigue andando con `is_walkin` derivado, y lleva el aviso de `mazmo_taken` de la tarea A4, Step 8.
 
 ```bash
 git add CLAUDE.md openapi.json scripts tests
@@ -720,17 +740,13 @@ gh pr create --base main --title "Sign-ups without mazmo: backend" --body "..."
 
 ## Notas para el integrador
 
-1. **Nombres de schemas contra modelos.** El contrato pide schemas `ApiToken` y `ApiTokenCreated`; la convención del repo es `XxxPublic` para respuestas y el nombre llano para la tabla (`CLAUDE.md` del backend, "Schemas Pydantic v2"). El plan respeta el contrato y llama `OrgApiToken` al modelo de `api_tokens` para no chocar con el schema (tarea A5).
-2. **`pending_requests_count` en todo `MeetupPublic`.** El contrato lo pide en detalle y lista, pero `MeetupPublic` lo devuelven 7 rutas (`app/routers/meetups.py:216,303,327,1157,1246,1310,1370,1425`). Un campo requerido obliga a todas; el plan lo calcula en todas con `_meetup_public` (tarea A9), así Velvet puede escribir en su cache la respuesta de `finalize` o `location` sin perder el conteo.
-3. **Checksum del token.** El contrato dice "base62 de los primeros bytes de SHA-256 de los 40". El plan fija 4 bytes, rellenados a 6 caracteres con `"0"` a la izquierda (tarea A5). Si Velvet o el Worker validan el formato, tienen que usar la misma regla, o solo el regex `vnt_[0-9A-Za-z]{46}`.
-4. **Formas del 422.** `invalid_phone` es `{"detail": "invalid_phone"}` (string), pero los demás 422 del alta (`accepted_rules`, `alias`) son el 422 de FastAPI, con `detail` como lista. El Worker de la Parte C tiene que distinguir los dos.
-5. **Teléfonos argentinos sin el 9.** `+54 11 4444-5555` es un fijo válido para `phonenumbers` (tipo `FIXED_LINE`). El plan le antepone el 9 a todo número argentino y exige que dé `MOBILE` (tarea A3), así queda igual que `011 15 4444-5555`. Un fijo real queda guardado como si fuera móvil; para WhatsApp no cambia nada, pero es una decisión.
-6. **`rsvp_time` del RSVP aprobado:** el plan usa `request.created_at` (cuándo pidió la persona), no la hora de la aprobación. Afecta la anticipación en las estadísticas (`lead_time_bucket`).
-7. **Historial del guest creado al aprobar:** fila `MANUAL_EDIT` con el STAFF que aprobó, más `GUEST_CREATED` (`GuestDisplaynameSource`, `app/models/models.py:226-247`, no tiene una fuente "web"). Alternativa: sumar `WEB_REQUEST` a ese enum.
-8. **`uq_organization_bans_org_guest` existe en producción y no en el modelo** (`alembic/versions/0016_guest_identity_mazmo_optional.py:94`; el docstring de `OrganizationBan`, `app/models/models.py:542-548`, la menciona, pero `__table_args__` no la tiene). La fusión borra un ban antes de mover el otro, así funciona con y sin ella; los tests no pueden detectar si se rompe ese orden.
-9. **Referencias de línea del spec que no coinciden:** `EventLogPublic` está en `app/schemas/events.py:75`, no en `:97`. El upsert con `RETURNING` que cita para `refresh_mazmo_guests` (`sync.py:404-421`) es el de `upsert_guest_displaynames`; `refresh_mazmo_guests` está en `app/services/sync.py:601-648`. La sincronización en una transacción obliga a sacar el commit de `upsert_guest_displaynames` (`sync.py:439`), que comparte con el refresh; el plan pasa ese commit a los dos callers (tarea A2).
-10. **Advisory lock y lock de fila juntos.** Aprobar toma el lock de la org y después lee el meetup con `FOR SHARE`; `finalize` toma `FOR UPDATE` sin el lock de la org. No hay ciclo (finalize no pide el lock de la org), pero si más adelante `finalize` toma el lock de la org, tiene que tomarlo antes del lock de fila.
-11. **`registration_requests` sin `ON DELETE` hacia `guests`.** No hay ruta que borre guests salvo la fusión, que reasigna antes. Si aparece un borrado de guests, esa FK lo frena con un error.
+1. **Checksum del token.** El contrato dice "base62 de los primeros bytes de SHA-256 de los 40". El plan fija 4 bytes, rellenados a 6 caracteres con `"0"` a la izquierda (tarea A5). Si Velvet o el Worker validan el formato, tienen que usar la misma regla, o solo el regex `vnt_[0-9A-Za-z]{46}`.
+2. **Teléfonos argentinos sin el 9.** `+54 11 4444-5555` es un fijo válido para `phonenumbers` (tipo `FIXED_LINE`). El plan le antepone el 9 a todo número argentino y exige que dé `MOBILE` (tarea A3), así queda igual que `011 15 4444-5555`. Un fijo real queda guardado como si fuera móvil; para WhatsApp no cambia nada, pero es una decisión.
+3. **`rsvp_time` del RSVP aprobado:** el plan usa `request.created_at` (cuándo pidió la persona), no la hora de la aprobación. Afecta la anticipación en las estadísticas (`lead_time_bucket`).
+4. **Historial del guest creado al aprobar:** fila `MANUAL_EDIT` con el STAFF que aprobó, más `GUEST_CREATED` (`GuestDisplaynameSource`, `app/models/models.py:226-247`, no tiene una fuente "web"). Alternativa: sumar `WEB_REQUEST` a ese enum.
+5. **Referencias de línea del spec que no coinciden:** `EventLogPublic` está en `app/schemas/events.py:75`, no en `:97`. El upsert con `RETURNING` que cita para `refresh_mazmo_guests` (`sync.py:404-421`) es el de `upsert_guest_displaynames`; `refresh_mazmo_guests` está en `app/services/sync.py:601-648`.
+6. **Advisory lock y lock de fila juntos.** Aprobar toma el lock de la org y después lee el meetup con `FOR SHARE`; `finalize` toma `FOR UPDATE` sin el lock de la org. No hay ciclo (finalize no pide el lock de la org), pero si más adelante `finalize` toma el lock de la org, tiene que tomarlo antes del lock de fila.
+7. **`registration_requests` sin `ON DELETE` hacia `guests`.** No hay ruta que borre guests salvo la fusión, que reasigna antes. Si aparece un borrado de guests, esa FK lo frena con un error.
 
 ---
 
@@ -745,7 +761,7 @@ Repo `velvet`, rama `feat/registro-sin-mazmo` desde `main`. Mergear despliega (C
 3. **La fusión es una pantalla, no un diálogo:** ruta `/guests/:guestId/merge?with=<otroId>`. Así los 409 llevan directo a la comparación con un link. `:guestId` es el que queda (`keep`) y `with` el que se absorbe; un botón "Invertir" intercambia los dos. Sin `with`, la pantalla muestra un buscador de guests de la org.
 4. **Solicitudes: se piden solo con la pestaña abierta.** El aviso y el badge leen `pending_requests_count` del meetup (que ya se refresca cada `DOOR_REFRESH_MS`); `GET .../registration-requests?status=pending` corre solo cuando la pestaña está activa. Así ninguna página existente hace un request nuevo.
 5. **La pestaña va en la URL** (`?tab=requests`), para que el badge de la lista y de `FeaturedMeetup` abra el meetup directo en Solicitudes. La pestaña se ve si hay pendientes o si está activa.
-6. **Las aprobadas de esta sesión quedan arriba de la pestaña** con su botón de WhatsApp, armadas con la respuesta de `approve` (estado local de la pestaña). Después, el botón vive en la ficha del RSVP (`GuestProfileSheet`) de todo RSVP `WEB` con teléfono.
+6. **Las aprobadas de esta sesión quedan arriba de la pestaña** con su botón de WhatsApp, armadas con la respuesta de `approve` (estado local de la pestaña). Después, el botón vive en la ficha del RSVP (`GuestProfileSheet`) de todo guest con teléfono, sea cual sea el `source` del RSVP (un guest web fusionado con uno de mazmo queda con RSVP `MAZMO` y sigue teniendo teléfono).
 7. **El texto de WhatsApp no se traduce:** va al invitado, en castellano, como constante en `src/features/meetups/lib/whatsapp.ts`, con un marcador visible (pregunta abierta 2 del spec).
 8. **El secreto de un token vive solo en el diálogo que lo muestra.** Nunca entra al cache de React Query: las mutaciones invalidan la lista y al cerrar el diálogo se llama `mutation.reset()`.
 9. **El badge de pendientes no va en `MeetupBadges`**, que también usa `MeetupHeader` (`MeetupHeader.tsx:70`), donde ya está el aviso. Es un componente aparte, `PendingRequestsBadge`, que usan `MeetupRow` y `FeaturedMeetup`.
@@ -789,7 +805,7 @@ Antes de cada commit: `npm run check` y los tests que nombra la tarea.
 
 - [ ] **Step 1: Generar los tipos desde la rama del backend**
 
-Run: `git -C ../alter-tracker-backend show <rama-parte-A>:openapi.json > /tmp/openapi-registro.json && npx openapi-typescript /tmp/openapi-registro.json -o src/api/types.ts && npx prettier --write src/api/types.ts`
+Run: `git -C ../alter-tracker-backend show feat/registro-sin-mazmo:openapi.json > /tmp/openapi-registro.json && npx openapi-typescript /tmp/openapi-registro.json -o src/api/types.ts && npx prettier --write src/api/types.ts`
 Expected: `npm run check` falla en las factories y en los fixtures que arman objetos completos (falta `source`, `phone`, `pending_requests_count`). Esa lista es parte de esta tarea.
 
 - [ ] **Step 2: Completar factories y fixtures** con los defaults de Interfaces. El `mg()` de `guestListView.test.ts:20-40` arma el guest a mano: suma `phone: null` y `source: "MAZMO"`.
@@ -1045,9 +1061,9 @@ Expected: FAIL.
   - `RegistrationRequestsTab.cy.tsx`: estados de carga, error con reintento y vacío (`requests-empty`).
   - `WhatsAppButton.cy.tsx`: `href`, `target`, `rel` y nombre accesible.
 
-- [ ] **Step 5: Implementar la página.** `MeetupDetailPage` envuelve desde `GuestListToolbar` hasta `GuestList` en `<Tabs value={tab} onValueChange={setTab}>` con los triggers `meetup-tab-guests` ("Guests" / "Invitados") y `meetup-tab-requests` ("Requests" / "Solicitudes", con el número si es mayor que 0); el trigger de Solicitudes se ve si `meetup.pending_requests_count > 0` o `tab === "requests"` (decisión 5). `PendingRequestsNotice` va arriba de las pestañas, con `onReview={() => setTab("requests")}`. Si la página pasa de 300 líneas, el bloque de pestañas va a un componente `MeetupGuestTabs` en `components/`. `GuestProfileSheet` muestra `WhatsAppButton` en el footer cuando `guest.rsvp.source === "WEB"`, `guest.guest.phone` y `meetup` existen, con `approvalMessage` del alias actual (`guest.guest.displayname`).
+- [ ] **Step 5: Implementar la página.** `MeetupDetailPage` envuelve desde `GuestListToolbar` hasta `GuestList` en `<Tabs value={tab} onValueChange={setTab}>` con los triggers `meetup-tab-guests` ("Guests" / "Invitados") y `meetup-tab-requests` ("Requests" / "Solicitudes", con el número si es mayor que 0); el trigger de Solicitudes se ve si `meetup.pending_requests_count > 0` o `tab === "requests"` (decisión 5). `PendingRequestsNotice` va arriba de las pestañas, con `onReview={() => setTab("requests")}`. Si la página pasa de 300 líneas, el bloque de pestañas va a un componente `MeetupGuestTabs` en `components/`. `GuestProfileSheet` muestra `WhatsAppButton` en el footer cuando `guest.guest.phone` y `meetup` existen, con cualquier `guest.rsvp.source`, con `approvalMessage` del alias actual (`guest.guest.displayname`).
 
-- [ ] **Step 6: Escribir el E2E** `cypress/e2e/meetups/registration-requests.cy.ts`: meetup con `pending_requests_count: 2`; el aviso dice "2 pending requests · Review"; Revisar abre la pestaña y la URL tiene `?tab=requests`; aprobar una, ver el botón de WhatsApp, rechazar la otra; con el meetup refrescado a `pending_requests_count: 0` el aviso desaparece. Una corrida a 375 px y un `cy.checkA11yAA()` de la pestaña. Otro test: abrir la ficha de un RSVP `WEB` con teléfono muestra `whatsapp-button`; uno `MAZMO` no.
+- [ ] **Step 6: Escribir el E2E** `cypress/e2e/meetups/registration-requests.cy.ts`: meetup con `pending_requests_count: 2`; el aviso dice "2 pending requests · Review"; Revisar abre la pestaña y la URL tiene `?tab=requests`; aprobar una, ver el botón de WhatsApp, rechazar la otra; con el meetup refrescado a `pending_requests_count: 0` el aviso desaparece. Una corrida a 375 px y un `cy.checkA11yAA()` de la pestaña. Otro test: abrir la ficha de un RSVP `WEB` con teléfono muestra `whatsapp-button`; la de un RSVP `MAZMO` cuyo guest tiene teléfono también; la de un guest sin teléfono no.
 
 - [ ] **Step 7: Verificar**
 
@@ -1157,16 +1173,8 @@ gh pr create --base main --title "Sign-up requests, guest phone and merge, API t
 
 ## Notas para el integrador
 
-1. **El 409 de `link-mazmo` no tiene forma fija en el contrato.** Hoy son dos 409 con `detail` string (`alter-tracker-backend/app/routers/guests.py:486-493`, ya vinculado; `:498-506`, cuenta de otro guest). El contrato dice que "suma `guest_id`" pero no si `detail` pasa a objeto. Velvet (Tarea B3) lee `detail.guest_id` de un objeto y el plan asume `{"detail": {"code": "mazmo_taken", "guest_id": "<uuid>"}}` solo para el segundo caso. El nombre `mazmo_taken` lo inventa este plan: fijarlo en el contrato y en la parte A.
-2. **`npm run generate:api` lee `main` de GitHub** (`velvet/package.json:20`), así que durante el desarrollo se genera desde la rama local del backend (Tarea B1, paso 1). `<rama-parte-A>` es el nombre de la rama de la parte A. Además, el job "Cypress smoke" de Velvet busca una rama del backend con el mismo nombre que la de Velvet (`velvet/CLAUDE.md`, "Traps and practices"): conviene que las dos se llamen `feat/registro-sin-mazmo`.
-3. **`stubApiError` solo acepta `detail` string** (`velvet/cypress/support/commands/api.ts:49-56,118-125`). Los 409 con objeto (`phone_taken`, `merge_conflict`) necesitan extenderlo; va en la Tarea B2.
-4. **El contrato no dice si `?status=` es opcional** en `GET .../registration-requests`. El plan pide solo `pending` y guarda las aprobadas de la sesión en estado local (decisión 6). Si se quiere ver aprobadas después de recargar, hace falta pedir `status=approved` o que el parámetro admita varios valores.
-5. **El contrato no dice si `phone: null` en el `PATCH` borra el teléfono.** El plan lo manda al vaciar el campo (`editGuestBody`), igual que Instagram. Si la parte A no lo admite, el campo no se puede vaciar y el test de la Tarea B2 cambia.
-6. **El spec no lista todos los lugares que leen `is_walkin` en Velvet:** faltan `cypress/e2e/meetups/guest-list.cy.ts:45`, `cypress/e2e/meetups/walk-in.cy.ts:101,108,235`, y el fixture armado a mano de `src/features/meetups/lib/guestListView.test.ts:20-40` (que además necesita `phone`). Van en la Tarea B1.
-7. **`/organizations/:orgId` se abre con la org activa como ADMIN** (`velvet/src/app/access.ts:19-20`, `App.tsx:69-74`), pero el `:orgId` de la URL puede ser otra org donde el usuario es STAFF. Ahí el `GET api-tokens` da 403; el plan muestra un mensaje en la sección en vez de un error genérico (Tarea B4). No cambia el acceso a la página.
-8. **El texto de WhatsApp es un marcador** (`WHATSAPP_APPROVAL_TEMPLATE`, pregunta abierta 2 del spec). La regla "sin TODOs" de `velvet/CLAUDE.md` obliga a reemplazarlo antes de mergear, no después. Tampoco está decidido desde qué WhatsApp sale (pregunta abierta 1); `wa.me` sirve para los dos casos.
-9. **`MeetupBadges` también lo usa el encabezado del meetup** (`velvet/src/features/meetups/components/MeetupHeader.tsx:70`). Por eso el badge de pendientes es un componente aparte (decisión 9) y no aparece dos veces en el detalle.
-10. **El dashboard no refresca la lista de meetups sola** (`velvet/src/domain/meetup/useOrgMeetups.ts:9-19`, sin `refetchInterval`): el badge de `FeaturedMeetup` puede atrasarse hasta que se recargue o se invalide. El detalle del meetup sí se refresca cada `DOOR_REFRESH_MS` (`useMeetup.ts:16`), así que el aviso de la puerta está al día. Si se quiere el badge en vivo, es un `refetchInterval` en `useOrgMeetups`, fuera del spec.
+1. **El texto de WhatsApp es un marcador** (`WHATSAPP_APPROVAL_TEMPLATE`, pregunta abierta 2 del spec). La regla "sin TODOs" de `velvet/CLAUDE.md` obliga a reemplazarlo antes de mergear, no después. Tampoco está decidido desde qué WhatsApp sale (pregunta abierta 1); `wa.me` sirve para los dos casos.
+2. **El dashboard no refresca la lista de meetups sola** (`velvet/src/domain/meetup/useOrgMeetups.ts:9-19`, sin `refetchInterval`): el badge de `FeaturedMeetup` puede atrasarse hasta que se recargue o se invalide. El detalle del meetup sí se refresca cada `DOOR_REFRESH_MS` (`useMeetup.ts:16`), así que el aviso de la puerta está al día. Si se quiere el badge en vivo, es un `refetchInterval` en `useOrgMeetups`, fuera del spec.
 
 ---
 
@@ -1215,9 +1223,10 @@ Repo: `/home/krapp/dev/vanta/club-vanta-com`, rama `feat/anotate` (el backend y 
 - Test: `tests/get-alters.test.ts`, `tests/alters.test.ts`
 
 **Interfaces:**
-- Produces: `PublicAlter` (de `src/api/types.ts`) con `id: string` y `accepts_registrations: boolean`, además de los campos de hoy.
+- Produces: `PublicAlter` en `src/lib/alters.ts:3` pasa a `Omit<components["schemas"]["PublicAlter"], "id"> & { id: string | null }`: `id` es `null` si el backend todavía no lo manda; `accepts_registrations: boolean` siempre está (`false` si no vino). Los demás archivos siguen importando `PublicAlter` de `alters.ts`.
+- Produces: `toPublicAlter` (`src/lib/get-alters.ts:44-68`) acepta los dos campos como opcionales, para que la home no se quede sin alters si el sitio se despliega antes que el backend (hoy un campo que no valida descarta toda la respuesta, `get-alters.ts:70-80`): `id` que falta da `null`, `accepts_registrations` que falta da `false`. Un valor presente con el tipo equivocado (`id` no string, `accepts_registrations` no boolean) sigue siendo respuesta mala.
 - Produces: `loadAlters(now: Date): Promise<{ alters: PublicAlter[]; source: AltersSource }>` en `src/lib/load-alters.ts` (`AltersSource` ya existe en `get-alters.ts`: `"fresh-cache" | "backend" | "stale-cache" | "none"`).
-- Produces: `selectOpenAlter(alters: PublicAlter[], source: AltersSource): PublicAlter | null` en `src/lib/alters.ts`.
+- Produces: `selectOpenAlter(alters: PublicAlter[], source: AltersSource): (PublicAlter & { id: string }) | null` en `src/lib/alters.ts`; exige `accepts_registrations === true` e `id` no nulo.
 - Produces: en `e2e/fixtures.mjs`, `NEXT.id`, cada `PAST[i].id` (uuids fijos) y el campo `accepts_registrations` en cada alter servido.
 
 - [ ] **Step 1: Regenerar los tipos**
@@ -1242,9 +1251,19 @@ it("keeps id and accepts_registrations from the backend", async () => {
   expect(alters[0].accepts_registrations).toBe(true);
 });
 
-it("treats an alter without id as a bad response", async () => {
-  const { id: _, ...noId } = alter(1);
-  // backend responde { alters: [noId] }, sin copia en caché
+it("keeps the list when the backend does not send id nor accepts_registrations yet", async () => {
+  const { id: _, accepts_registrations: __, ...old } = alter(1);
+  // backend responde { alters: [old] } (backend anterior a la Parte A), sin copia en caché
+  const { alters, source } = await getAlters(deps);
+  expect(source).toBe("backend");
+  expect(alters).toHaveLength(1);
+  expect(alters[0].short_name).toBe(old.short_name);
+  expect(alters[0].id).toBeNull();
+  expect(alters[0].accepts_registrations).toBe(false);
+});
+
+it("treats a non string id as a bad response", async () => {
+  // backend responde { alters: [{ ...alter(1), id: 7 }] }
   expect(await getAlters(deps)).toEqual({ alters: [], source: "none" });
 });
 
@@ -1267,6 +1286,9 @@ describe("selectOpenAlter", () => {
   it("returns null when none accepts registrations", () => {
     expect(selectOpenAlter([closed], "backend")).toBeNull();
   });
+  it("returns null for an open alter without id", () => {
+    expect(selectOpenAlter([alter({ ...open, id: null })], "backend")).toBeNull();
+  });
   it("returns null when the data is not fresh", () => {
     expect(selectOpenAlter([open], "stale-cache")).toBeNull();
     expect(selectOpenAlter([open], "none")).toBeNull();
@@ -1285,9 +1307,9 @@ Expected: FAIL (`selectOpenAlter` no existe; `id` no se copia).
 
 - [ ] **Step 4: Implementar**
 
-- `toPublicAlter`: exige `id` string y `accepts_registrations` boolean (si no, `null`, como el resto de los campos), y los copia. Sigue sin copiar nada más.
+- `toPublicAlter`: `id` ausente (`undefined`) da `null` y `accepts_registrations` ausente da `false`; si vienen, `id` tiene que ser string y `accepts_registrations` boolean (si no, `null`, como el resto de los campos). Los copia. Sigue sin copiar nada más.
 - `loadAlters`: devuelve `{ alters: alters.map(withExcerpt), source }`.
-- `selectOpenAlter`: `null` salvo `source` `"backend"` o `"fresh-cache"`; de los que tienen `accepts_registrations`, el de fecha más temprana. Sin margen de 12 horas: la regla es del backend (spec, sección 5).
+- `selectOpenAlter`: `null` salvo `source` `"backend"` o `"fresh-cache"`; de los que tienen `accepts_registrations === true` e `id !== null` (los dos), el de fecha más temprana. Devuelve un tipo con `id: string` (`PublicAlter & { id: string }`), para que `/anotate` no tenga que volver a chequearlo. Sin margen de 12 horas: la regla es del backend (spec, sección 5).
 - `index.astro` y `alters.astro`: `const { alters } = await loadAlters(now);`.
 - `e2e/fixtures.mjs`: `toAlter` agrega `id` y `accepts_registrations` (parámetro con default `false`). En `with-next` y `slow`, `NEXT` va con `accepts_registrations: true`. Sumar el escenario `next-closed`: igual a `with-next` pero `NEXT` con `accepts_registrations: false` (el alter está en curso).
 
@@ -1483,7 +1505,7 @@ Reglas que fija esta task:
 - **Forma** (`parseAnotateForm`), nombres de campo del form: `meetup_id`, `alias`, `codigo`, `telefono`, `referido`, `reglas`, `mayor`.
   - `meetup_id`: uuid (`/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i`), si no, `alter`.
   - `alias`: `trim`, de 1 a 64 caracteres, si no, `alias`.
-  - `codigo`: `/^\+?\d{1,4}$/` después de `trim`; `telefono`: después de sacar espacios, guiones, puntos y paréntesis, `\+?\d{6,15}`. Si alguno falla, `telefono`. `phone` = el `telefono` con `trim` si empieza con `+`; si no, `+<dígitos de codigo> <telefono con trim>`. El backend normaliza (spec, sección 2): el Worker solo valida la forma.
+  - `codigo`: `/^\+?\d{1,4}$/` después de `trim`; `telefono`: después de sacar espacios, guiones, puntos y paréntesis, `\+?\d{6,15}`. Si alguno falla, `telefono`. `phone` va sin separadores: `+<dígitos de telefono>` si `telefono` empieza con `+`; si no, `+<dígitos de codigo><dígitos de telefono>`. El 0 y el 15 que escriba la persona quedan tal cual: `+54` y `011 15 4444-5555` dan `+540111544445555`, que el backend normaliza a `+5491144445555` (spec, sección 2; probado con `phonenumbers`: `parse("+540111544445555", "AR")` es válido y da ese E.164). El Worker solo valida la forma.
   - `referido`: `trim`; vacío es `null`; más de 200 caracteres es `referido`.
   - `reglas` y `mayor`: tienen que venir con valor `"on"`, si no, `reglas` o `mayor`.
 - **Sin `apiToken`** (Previews): `/anotate/error` sin llamar al backend; la página de error muestra el texto de vista previa (C4).
@@ -1515,7 +1537,7 @@ function form(over: Record<string, string | null> = {}) {
 
 describe("maskPhone", () => {
   it("keeps the first five and last four digits", () => {
-    expect(maskPhone("+54 9 11 1234-5678")).toBe("+54 9 11 ****-5678");
+    expect(maskPhone("+5491112345678")).toBe("+54911****5678");
   });
   it("masks short numbers but the last two", () => {
     expect(maskPhone("12345")).toBe("***45");
@@ -1523,14 +1545,18 @@ describe("maskPhone", () => {
 });
 
 describe("parseAnotateForm", () => {
-  it("builds the body with the country code", () => {
+  it("builds the body with the country code and digits only", () => {
     expect(parseAnotateForm(form())).toEqual({ ok: true, body: {
-      meetup_id: META, alias: "Luna", phone: "+54 11 1234-5678",
+      meetup_id: META, alias: "Luna", phone: "+541112345678",
       referred_by: null, accepted_rules: true, confirmed_adult: true } });
   });
-  it("keeps a number that already has +", () => {
+  it("keeps the 0 and the 15 for the backend to normalize", () => {
+    const r = parseAnotateForm(form({ telefono: "011 15 4444-5555" }));
+    expect(r.ok && r.body.phone).toBe("+540111544445555");
+  });
+  it("uses a number that already has + and drops the code field", () => {
     const r = parseAnotateForm(form({ telefono: "+54 9 11 1234-5678" }));
-    expect(r.ok && r.body.phone).toBe("+54 9 11 1234-5678");
+    expect(r.ok && r.body.phone).toBe("+5491112345678");
   });
   it.each([
     [{ alias: "  " }, "alias"], [{ alias: "x".repeat(65) }, "alias"],
@@ -1565,7 +1591,7 @@ describe("handleAnotate", () => {
   // 422 con detail de FastAPI (lista) -> "/anotate/error"
   // 401, 500, fetch que tira, timeout -> "/anotate/error"
   // en todos los casos, JSON.stringify(logs) no contiene "Luna" ni "12345678",
-  //   y en el 500 contiene "****"
+  //   y en el 500 contiene "+54111***5678" (maskPhone de "+541112345678")
 });
 ```
 
@@ -1598,6 +1624,7 @@ git commit -m "feat: /api/anotate checks the limit, Turnstile and the fields bef
 - Create: `src/pages/anotate/index.astro`
 - Create: `src/pages/anotate/listo.astro`, `src/pages/anotate/cerrado.astro`, `src/pages/anotate/error.astro`
 - Create: `src/components/AnotateResult.astro`
+- Modify: `e2e/helpers.ts` (`collectErrors` :12-19)
 - Test: `e2e/anotate.spec.ts` (la parte de render; los envíos van en C5)
 
 **Interfaces:**
@@ -1616,7 +1643,7 @@ Reglas:
 - **Resultado:** `listo` ("Recibimos tu pedido. Si va, te escribimos por WhatsApp."), `cerrado` ("La fecha cambió o se cerró", link a `/anotate`), `error` ("No pudimos recibir tu pedido, probá más tarde", link a `/anotate`). En `error`, si `env.ALTERS_API_TOKEN` está vacío, el texto es "Esta vista previa no envía pedidos" (spec: Previews responden "no disponible en esta vista previa"). Todos los textos de este punto son provisorios y van con `COPY PROVISORIO`.
 
 Textos provisorios de los errores (en el frontmatter de `index.astro`, `Record<AnotateError, string>`, con `// COPY PROVISORIO`):
-`alias`: "Poné un alias de hasta 64 letras." `telefono`: "Revisá el número: con código de área, sin el 15." `reglas`: "Para venir tenés que leer y aceptar las reglas." `mayor`: "Los alters son solo para mayores de 18." `referido`: "Acortalo un poco: hasta 200 letras." `alter`: "Algo falló con la fecha. Recargá la página." `turnstile`: "No pudimos verificar que no sos un bot. Probá de nuevo." `limite`: "Mandaste varios pedidos seguidos. Esperá un minuto."
+`alias`: "Poné un alias de hasta 64 letras." `telefono`: "Revisá el número: tiene que tener código de área." `reglas`: "Para venir tenés que leer y aceptar las reglas." `mayor`: "Los alters son solo para mayores de 18." `referido`: "Acortalo un poco: hasta 200 letras." `alter`: "Algo falló con la fecha. Recargá la página." `turnstile`: "No pudimos verificar que no sos un bot. Probá de nuevo." `limite`: "Mandaste varios pedidos seguidos. Esperá un minuto."
 
 - [ ] **Step 1: E2E de render que fallan** (`e2e/anotate.spec.ts`; helpers de `e2e/helpers.ts`)
 
@@ -1640,6 +1667,8 @@ test("?error=cualquiera se ignora", ...);                // anotate-error con co
 test("listo, cerrado y error responden 200 con su texto", ...);
 test("sin violaciones serias de accesibilidad", ...);   // /anotate, /anotate?error=telefono y las tres de resultado
 ```
+
+`collectErrors` (`e2e/helpers.ts:12-19`) ignora los mensajes de consola que vienen de `challenges.cloudflare.com`: el widget de Turnstile (script e iframe de Cloudflare) escribe errores propios en la consola que el sitio no controla. Filtro: se descarta un mensaje si `m.location().url` o `m.text()` contienen `challenges.cloudflare.com`; los `pageerror` del sitio se siguen juntando. Con esto, `expect(errors).toEqual([])` de este spec (C4 y C5) solo falla por errores del sitio, y las specs que ya usan `collectErrors` no cambian (no cargan Turnstile).
 
 Los proyectos `desktop` (1280) y `mobile` (375) de `playwright.config.ts` corren todos. Si axe marca algo dentro del iframe de Turnstile (es de Cloudflare, no se puede arreglar acá), sumar a `expectNoSeriousA11y` un parámetro opcional `exclude?: string[]` y pasar `[".cf-turnstile"]` solo en este spec.
 
@@ -1684,6 +1713,7 @@ git commit -m "feat: /anotate page with the open alter and the form, and its res
   - `POST /siteverify`: responde según el modo de Turnstile, con las respuestas reales de las claves de prueba (registradas el 2026-12-10): `pass` da `{"success":true,"challenge_ts":"<ahora>","hostname":"example.com","error-codes":[],"metadata":{"result_with_testing_key":true}}`; `fail` da `{"success":false,"error-codes":["invalid-input-response"],"messages":[],"metadata":{"result_with_testing_key":true}}` (lo que devuelve el secret `2x0000000000000000000000000000000AA`).
   - `POST /__turnstile/<pass|fail>` (por defecto `pass`).
   - `POST /__scenario/<name>` vuelve a poner los modos de solicitudes y Turnstile en su valor por defecto, para que un test no herede el modo de otro.
+- Consumes: `collectErrors` con el filtro de `challenges.cloudflare.com` (C4).
 - Produces, en `e2e/helpers.ts`: `setRegistrationMode(request, mode)`, `setTurnstileMode(request, mode)`, `lastRegistration(request)`, y `postAnotate(request, fields, ip)` que hace el POST directo con `Origin: http://127.0.0.1:4321` (sin ese header, `checkOrigin` de Astro responde 403), `CF-Connecting-IP: ip` y `maxRedirects: 0`, y devuelve `{ status, location }`.
 
 Por qué un siteverify falso: el siteverify real con el secret de prueba `1x...AA` acepta cualquier token (probado el 2026-12-10 con un token inventado: `success: true`), y un build tiene un solo secret, así que con claves de prueba reales no se pueden probar el caso que pasa y el que falla en la misma corrida. El falso reproduce lo que devuelven las dos claves de prueba. El widget del navegador sí usa la sitekey de prueba real (`1x00000000000000000000AA`) y carga `api.js` de `challenges.cloudflare.com`.
@@ -1696,6 +1726,7 @@ Límite en e2e: `limit: 3, period: 60` por IP y los tests corren uno detrás de 
 test("enviado: el form lleva a /anotate/listo y el backend recibe el pedido", async ({ page, request }) => {
   await setScenario(request, "with-next");
   // page.route con IP 10.0.1.1
+  const errors = collectErrors(page);   // ya filtra challenges.cloudflare.com (C4)
   await page.goto("/anotate");
   await page.getByLabel(/alias/i).fill("Luna");
   await page.getByLabel(/teléfono/i).fill("11 1234-5678");
@@ -1706,8 +1737,9 @@ test("enviado: el form lleva a /anotate/listo y el backend recibe el pedido", as
   await expect(page).toHaveURL(/\/anotate\/listo$/);
   const last = await lastRegistration(request);
   expect(last.authorization).toBe("Bearer vnt_e2e_not_a_real_token");
-  expect(last.body).toEqual({ meetup_id: NEXT.id, alias: "Luna", phone: "+54 11 1234-5678",
+  expect(last.body).toEqual({ meetup_id: NEXT.id, alias: "Luna", phone: "+541112345678",
     referred_by: null, accepted_rules: true, confirmed_adult: true });
+  expect(errors).toEqual([]);
 });
 test("alter que cambió: 409 lleva a /anotate/cerrado", ...);   // setRegistrationMode closed; postAnotate -> 303 /anotate/cerrado
 test("número inválido: 422 vuelve al form", ...);                // invalid-phone -> /anotate?error=telefono
@@ -1777,15 +1809,11 @@ En el log del job "Create or update the Preview", ninguna advertencia de binding
 
 ## Notas para el integrador
 
-1. **Las reglas prohíben ir sin mazmo.** `docs/reglas-v0.2.md:17` dice "No se permitirá la participación de gente que no tenga un perfil en mazmo.net", y el form pide "Leí y acepto las reglas". `/primera-vez` también dice "Venir sin perfil en mazmo" en "Lo que no" y "Necesitás un perfil en mazmo" (`src/pages/primera-vez.astro`). El spec no lo menciona. Lo decide el usuario (reglas v0.3, o una aclaración en `/anotate`); el plan no toca esos textos.
-2. **Link a `/anotate` desde la home o el pie:** el spec no lo pide (sección 7 solo describe la página). No se agrega; queda para el usuario. Sin link, la página solo se encuentra si alguien la comparte.
-3. **"Funciona sin JavaScript":** el sitio no agrega JS propio y el form es un POST normal con redirección, pero Turnstile necesita JS para generar el token: sin JS, el envío vuelve con `?error=turnstile`. La página lo avisa con `<noscript>`. La mejora "sin recarga" con JS del spec es opcional ("se puede") y no entra en este plan.
-4. **Vars que el contrato no lista:** además de `TURNSTILE_SITE_KEY`, el Worker usa `TURNSTILE_HOSTNAMES` (en las tres configs), `TURNSTILE_SECRET_KEY` como var con la clave de prueba en `previews` y `env.e2e`, y en `env.e2e` `TURNSTILE_VERIFY_URL` y un `ALTERS_API_TOKEN` falso. Motivo: con clave de prueba siteverify devuelve `hostname: "example.com"`, así que el hostname esperado no puede ser siempre el del sitio. No se renombró nada del contrato.
-5. **Turnstile inválido en e2e:** el spec pide probarlo "con las claves de prueba que siempre fallan". Un build lleva un solo secret, y el secret de prueba que pasa acepta cualquier token (probado contra siteverify el 2026-12-10; la doc dice lo contrario, https://developers.cloudflare.com/turnstile/troubleshooting/testing/). El plan usa un siteverify falso que devuelve las respuestas reales de las dos claves de prueba.
-6. **`?error=<campo>` del contrato** se usa también para `turnstile` y `limite`, que no son campos. Los valores son los de `AnotateError` (C3).
-7. **Orden de despliegue con el backend:** `toPublicAlter` exige `id` y `accepts_registrations`. Si este sitio se desplegara antes que la Parte A, todo `/public/alters` se trataría como respuesta mala y la home quedaría sin alters. El orden del spec (backend, Velvet, sitio) lo evita; no desplegar el sitio fuera de ese orden. Una copia en caché vieja (sin `id`) también se descarta, y el sitio pide datos nuevos al backend.
-8. **`namespace_id` 1001, 1002 y 1003** son únicos por cuenta; los otros Workers de la cuenta (`cocktail-worker`, `docs`, `portfolio`) no están en este repo y no se pudo ver si usan alguno. Si comparten número, comparten contador (doc de rate limiting). Revisarlo antes de mergear.
-9. **`ratelimits` dentro de `previews`:** la doc de Previews lista vars y bindings de datos para ese bloque, pero no menciona `ratelimits`. El spec pide repetirlo; C6 Step 5 verifica en el log de la Preview que no falte. Si Wrangler lo rechaza ahí, la Preview queda sin límite: no llama al backend, así que el riesgo es bajo.
-10. **`secrets.required` en `wrangler.jsonc`** haría fallar el deploy si falta un secret (https://developers.cloudflare.com/workers/wrangler/configuration/#secrets-configuration-property), pero no está claro cómo interactúa con `wrangler preview` (las Previews no tienen `ALTERS_API_TOKEN` a propósito). No se usa; el runbook verifica con `wrangler secret list`.
-11. **Rotar el secret de Turnstile** obliga a recrear el widget con OpenTofu (C2, Step 6, punto 7), lo que cambia también el sitekey. El spec solo pide runbook para rotar el token del backend.
-12. **Teléfono partido en código y número:** el spec dice "teléfono (con código de país; por defecto +54)". El plan lo resuelve con dos campos (`codigo` con `+54` y `telefono`); el Worker los une y el backend normaliza. Es una decisión de UI que el usuario puede cambiar en la revisión de copy.
+1. **Link a `/anotate` desde la home o el pie:** el spec no lo pide (sección 7 solo describe la página). No se agrega; queda para el usuario. Sin link, la página solo se encuentra si alguien la comparte.
+2. **"Funciona sin JavaScript":** el sitio no agrega JS propio y el form es un POST normal con redirección, pero Turnstile necesita JS para generar el token: sin JS, el envío vuelve con `?error=turnstile`. La página lo avisa con `<noscript>`. La mejora "sin recarga" con JS del spec es opcional ("se puede") y no entra en este plan.
+3. **Vars que el contrato no lista:** además de `TURNSTILE_SITE_KEY`, el Worker usa `TURNSTILE_HOSTNAMES` (en las tres configs), `TURNSTILE_SECRET_KEY` como var con la clave de prueba en `previews` y `env.e2e`, y en `env.e2e` `TURNSTILE_VERIFY_URL` y un `ALTERS_API_TOKEN` falso. Motivo: con clave de prueba siteverify devuelve `hostname: "example.com"`, así que el hostname esperado no puede ser siempre el del sitio. No se renombró nada del contrato.
+4. **Orden de despliegue con el backend:** `toPublicAlter` acepta que falten `id` y `accepts_registrations` (C1), así que si el sitio llegara antes que la Parte A la home y `/alters` siguen mostrando alters y `/anotate` muestra el bloque sin fecha abierta. El orden del spec (backend, Velvet, sitio) sigue valiendo por Velvet: sin la pestaña Solicitudes nadie ve los pedidos.
+5. **`namespace_id` 1001, 1002 y 1003** son únicos por cuenta; los otros Workers de la cuenta (`cocktail-worker`, `docs`, `portfolio`) no están en este repo y no se pudo ver si usan alguno. Si comparten número, comparten contador (doc de rate limiting). Revisarlo antes de mergear.
+6. **`ratelimits` dentro de `previews`:** la doc de Previews lista vars y bindings de datos para ese bloque, pero no menciona `ratelimits`. El spec pide repetirlo; C6 Step 5 verifica en el log de la Preview que no falte. Si Wrangler lo rechaza ahí, la Preview queda sin límite: no llama al backend, así que el riesgo es bajo.
+7. **`secrets.required` en `wrangler.jsonc`** haría fallar el deploy si falta un secret (https://developers.cloudflare.com/workers/wrangler/configuration/#secrets-configuration-property), pero no está claro cómo interactúa con `wrangler preview` (las Previews no tienen `ALTERS_API_TOKEN` a propósito). No se usa; el runbook verifica con `wrangler secret list`.
+8. **Teléfono partido en código y número:** el spec dice "teléfono (con código de país; por defecto +54)". El plan lo resuelve con dos campos (`codigo` con `+54` y `telefono`); el Worker los une y el backend normaliza. Es una decisión de UI que el usuario puede cambiar en la revisión de copy.
