@@ -51,7 +51,7 @@ Learned while building the site. Each one cost time once. Every session adds to 
 - To see real data locally after e2e runs: stop the preview server, delete `.wrangler/state/v3/cache`, restart, and load the page with a fresh query string (`?r=1`). Otherwise the local cache, the running preview process, or the browser (pages send `max-age=60`) keeps showing the fake alters.
 - The e2e tests share one fake backend and one snapshot cache (`workers: 1`). Scenario `down` falls back to the snapshot an earlier test cached, so it does not give an empty page: to test an empty page, use `empty`.
 - `tofu providers schema -json` needs the S3 backend initialized: after `tofu init -backend=false` it fails with "Backend initialization required". Without credentials, check a new resource with `tofu init -backend=false && tofu validate`, which already rejects unknown or missing attributes.
-- The e2e teardown and `npm run preview` leave `workerd` and `astro preview` running. Find them with `pgrep -x workerd` and `pgrep -af "astro preview"`, then kill them by PID before finishing. Never `pkill -f workerd`: `-f` also matches the agent's own shell when its command line mentions workerd, and kills it (exit 144).
+- The e2e teardown and `npm run preview` leave `workerd` and `astro preview` running. Find them with `pgrep -x workerd` and `pgrep -af "astro preview"`, then kill them by PID before finishing. Never `pkill -f workerd`: `-f` also matches the agent's own shell when its command line mentions workerd, and kills it (exit 144). For the same reason `pgrep -af "astro preview"` lists the agent's own shell too: check each PID with `ps -o pid,ppid,args -p <pids>` and kill only `workerd`, `node .../astro preview` and its `npm exec` parent.
 
 **Accessibility and CSS**
 
