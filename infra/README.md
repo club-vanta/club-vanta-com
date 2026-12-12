@@ -24,6 +24,7 @@ Un solo token de Cloudflare, llamado `club-vanta-com`, sirve para Wrangler y par
 
 - Account > Workers Scripts > Edit
 - Account > Account Settings > Read
+- Account > Turnstile > Edit (el widget de `/anotate`, creado el 2026-12-12)
 - Zone (`club-vanta.com`) > Workers Routes > Edit
 - Zone > DNS > Read
 - Zone > Zone > Read
