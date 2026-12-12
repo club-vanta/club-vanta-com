@@ -18,7 +18,7 @@ Fuente: `account.checkUsername` en core.telegram.org ("Accepted characters: A-z 
 ## Backend
 
 - **Modelo.** `registration_requests.telegram_username VARCHAR(32) NOT NULL` (no hay solicitudes en producción ni fechas abiertas al 2026-12-12, así que sin backfill). `guests.telegram_username VARCHAR(32) NULL`, con índice `(org_id, telegram_username)` para la señal. Sin UNIQUE: el teléfono es la única llave de identidad.
-- **POST `/integrations/registrations`.** Campo nuevo `telegram_username` obligatorio en el body (texto crudo, hasta 64 caracteres). Se valida después del teléfono: los dos errores son 422 con su código.
+- **POST `/integrations/registrations`.** Campo nuevo `telegram_username` obligatorio en el body (texto crudo, hasta 256 caracteres, para que entre un link de t.me pegado). Se valida después del teléfono: los dos errores son 422 con su código.
 - **Salidas.** `telegram_username` en `GuestPublic` y en `RegistrationRequestOut`, redactado con `contact_value` (null para quien no es admin). En `RegistrationSignalsPublic`:
   - `guest_telegram_username`: el @ guardado del invitado que encuentra el teléfono (null si no hay invitado, no tiene @ o quien mira no es admin).
   - `telegram_owner: {id, displayname} | null`: otro invitado de la org (distinto del que encuentra el teléfono) que ya tiene ese @. Si hay varios, el de menor `displayname` y después `id`. Redactado para no admins (se deriva de un dato de contacto y el staff no puede aprobar).

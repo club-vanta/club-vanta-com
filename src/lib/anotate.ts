@@ -54,7 +54,7 @@ const MAX_REFERRAL = 200;
 const MAX_TURNSTILE_TOKEN = 2048;
 const ERROR_CODE = /^[a-z0-9-]{1,64}$/;
 // Telegram's own rules (account.checkUsername in core.telegram.org): a-z,
-// 0-9 and _, 5 to 32 characters. The backend checks the same.
+// 0-9 and _, 5 to 32 characters. The backend checks the same rule.
 const TELEGRAM_USERNAME = /^[a-z0-9_]{5,32}$/;
 const TELEGRAM_LINK = /^(https?:\/\/)?t\.me\//i;
 const HEXTET = /^[0-9a-f]{1,4}$/;
@@ -99,7 +99,7 @@ export function normalizeTelegram(raw: string): string | null {
   const username = raw.trim().replace(TELEGRAM_LINK, "").replace(/^@/, "");
   // Checked before lowercasing, like the backend: the Kelvin sign
   // lowercases to an ASCII k.
-  if (!/^[\x00-\x7f]*$/.test(username)) return null;
+  if (!/^[ -~]*$/.test(username)) return null;
   const lower = username.toLowerCase();
   return TELEGRAM_USERNAME.test(lower) ? lower : null;
 }
@@ -297,8 +297,9 @@ export interface AnotateDeps {
   fetchImpl: typeof fetch;
   timeoutMs: number;
   /**
-   * Fixed events only, never the alias, the referral, the phone, the
-   * Telegram username or the token (phone and username go masked). `error` is for what someone has to fix: config or the backend.
+   * Fixed events only: never the alias, the referral, the token, or a raw
+   * phone or Telegram username (both are logged masked). `error` is for
+   * what someone has to fix: config or the backend.
    */
   log: (
     level: LogLevel,

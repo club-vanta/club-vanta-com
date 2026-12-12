@@ -308,6 +308,20 @@ test.describe("/anotate: el envío", () => {
     });
   });
 
+  test("un link de t.me llega al backend como usuario", async ({
+    request,
+  }, testInfo) => {
+    expect(
+      await postAnotate(
+        request,
+        { ...VALID, telegram: "https://t.me/Luna_Tg" },
+        testIp(testInfo, 14),
+      ),
+    ).toEqual({ status: 303, location: "/anotate/listo" });
+    const last = await lastRegistration(request);
+    expect(last?.body).toMatchObject({ telegram_username: "luna_tg" });
+  });
+
   test("Telegram inválido: vuelve al form sin llamar al backend", async ({
     request,
   }, testInfo) => {
