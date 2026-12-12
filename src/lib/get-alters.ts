@@ -57,7 +57,17 @@ function toPublicAlter(
   }
   if (a.cover_url !== null && !isString(a.cover_url)) return null;
   if (a.excerpt !== null && !isString(a.excerpt)) return null;
+  // Both are optional so the site survives a backend that does not send them yet.
+  if (a.id !== undefined && !isString(a.id)) return null;
+  if (
+    a.accepts_registrations !== undefined &&
+    typeof a.accepts_registrations !== "boolean"
+  ) {
+    return null;
+  }
   return {
+    id: a.id ?? null,
+    accepts_registrations: a.accepts_registrations ?? false,
     short_name: a.short_name,
     title: a.title,
     date: a.date,

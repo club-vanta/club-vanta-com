@@ -18,6 +18,8 @@ function alter(n: number, over: Partial<PublicAlter> = {}): PublicAlter {
     mazmo_url: `https://mazmo.net/e/${n}`,
     cover_url: null,
     excerpt: null,
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    accepts_registrations: false,
     ...over,
   };
 }
@@ -72,6 +74,45 @@ function makeDeps(
 }
 
 describe("getAlters", () => {
+  it("keeps id and accepts_registrations from the backend", async () => {
+    const body = { alters: [{ ...alter(1), accepts_registrations: true }] };
+    const { deps } = makeDeps(memoryStore(null), async () =>
+      jsonResponse(body),
+    );
+    const { alters } = await getAlters(deps);
+    expect(alters[0].id).toBe(alter(1).id);
+    expect(alters[0].accepts_registrations).toBe(true);
+  });
+
+  it("keeps the list when the backend does not send id nor accepts_registrations yet", async () => {
+    const old: Partial<PublicAlter> = alter(1);
+    delete old.id;
+    delete old.accepts_registrations;
+    const { deps } = makeDeps(memoryStore(null), async () =>
+      jsonResponse({ alters: [old] }),
+    );
+    const { alters, source } = await getAlters(deps);
+    expect(source).toBe("backend");
+    expect(alters).toHaveLength(1);
+    expect(alters[0].short_name).toBe(old.short_name);
+    expect(alters[0].id).toBeNull();
+    expect(alters[0].accepts_registrations).toBe(false);
+  });
+
+  it("treats a non string id as a bad response", async () => {
+    const { deps } = makeDeps(memoryStore(null), async () =>
+      jsonResponse({ alters: [{ ...alter(1), id: 7 }] }),
+    );
+    expect(await getAlters(deps)).toEqual({ alters: [], source: "none" });
+  });
+
+  it("treats a non boolean accepts_registrations as a bad response", async () => {
+    const { deps } = makeDeps(memoryStore(null), async () =>
+      jsonResponse({ alters: [{ ...alter(1), accepts_registrations: "yes" }] }),
+    );
+    expect(await getAlters(deps)).toEqual({ alters: [], source: "none" });
+  });
+
   it("calls fetchImpl without binding it to deps", async () => {
     // workerd's fetch throws "Illegal invocation" when `this` is not the
     // global scope, so `deps.fetchImpl(...)` breaks with `fetchImpl: fetch`.
