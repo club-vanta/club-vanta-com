@@ -2,13 +2,16 @@
 // open alter. The Worker checks the rate limit, the size of the body,
 // Turnstile and the shape of the fields, in that order, and only then
 // calls the backend with the club's API token. The backend normalizes the
-// phone and owns every rule about the alter; the Worker only maps its
-// answer to a page.
+// phone and the Telegram username and owns every rule about the alter; the
+// Worker only maps its answer to a page.
+
+import type { components } from "../api/types";
 
 export type AnotateError =
   | "alias"
   | "telefono"
   | "codigo"
+  | "telegram"
   | "reglas"
   | "mayor"
   | "referido"
@@ -30,14 +33,8 @@ export type AnotateResult =
   { status: 303; location: AnotateRedirect } | { status: 411 | 413 };
 
 /** Body of `POST /integrations/registrations` in the backend. */
-export interface RegistrationBody {
-  meetup_id: string;
-  alias: string;
-  phone: string;
-  referred_by: string | null;
-  accepted_rules: true;
-  confirmed_adult: true;
-}
+export type RegistrationBody =
+  components["schemas"]["RegistrationCreateRequest"];
 
 export const SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -56,6 +53,10 @@ const MAX_ALIAS = 64;
 const MAX_REFERRAL = 200;
 const MAX_TURNSTILE_TOKEN = 2048;
 const ERROR_CODE = /^[a-z0-9-]{1,64}$/;
+// Telegram's own rules (account.checkUsername in core.telegram.org): a-z,
+// 0-9 and _, 5 to 32 characters. The backend checks the same rule.
+const TELEGRAM_USERNAME = /^[a-z0-9_]{5,32}$/;
+const TELEGRAM_LINK = /^(https?:\/\/)?t\.me\//i;
 const HEXTET = /^[0-9a-f]{1,4}$/;
 
 function field(form: FormData, name: string): string {
@@ -90,6 +91,20 @@ function buildPhone(
 }
 
 /**
+ * The Telegram username as the backend stores it: without spaces around,
+ * a t.me link or a leading @, in lowercase. Null when it breaks Telegram's
+ * rules. A space inside is not removed: it makes the value invalid.
+ */
+export function normalizeTelegram(raw: string): string | null {
+  const username = raw.trim().replace(TELEGRAM_LINK, "").replace(/^@/, "");
+  // Checked before lowercasing, like the backend: the Kelvin sign
+  // lowercases to an ASCII k.
+  if (!/^[ -~]*$/.test(username)) return null;
+  const lower = username.toLowerCase();
+  return TELEGRAM_USERNAME.test(lower) ? lower : null;
+}
+
+/**
  * Checks the shape of the form fields and builds the backend body. The
  * country code goes apart, for `maskPhone`.
  */
@@ -108,6 +123,9 @@ export function parseAnotateForm(
   const phone = buildPhone(field(form, "codigo"), field(form, "telefono"));
   if (!phone.ok) return phone;
 
+  const telegram = normalizeTelegram(field(form, "telegram"));
+  if (telegram === null) return { ok: false, error: "telegram" };
+
   if (field(form, "reglas") !== "on") return { ok: false, error: "reglas" };
   if (field(form, "mayor") !== "on") return { ok: false, error: "mayor" };
 
@@ -121,6 +139,7 @@ export function parseAnotateForm(
       meetup_id: meetupId,
       alias,
       phone: phone.phone,
+      telegram_username: telegram,
       referred_by: referral === "" ? null : referral,
       accepted_rules: true,
       confirmed_adult: true,
@@ -148,6 +167,18 @@ export function maskPhone(phone: string, countryCode: string | null): string {
     seen += 1;
     return seen <= head || seen > total - tail ? digit : "*";
   });
+}
+
+/**
+ * A Telegram username fit for logs, with the backend's rule: the first and
+ * last characters, one `*` for each one between.
+ */
+export function maskTelegram(username: string): string {
+  return (
+    username[0] +
+    "*".repeat(Math.max(username.length - 2, 0)) +
+    username.slice(-1)
+  );
 }
 
 /**
@@ -266,8 +297,9 @@ export interface AnotateDeps {
   fetchImpl: typeof fetch;
   timeoutMs: number;
   /**
-   * Fixed events only, never the alias, the referral, the phone or the
-   * token. `error` is for what someone has to fix: config or the backend.
+   * Fixed events only: never the alias, the referral, the token, or a raw
+   * phone or Telegram username (both are logged masked). `error` is for
+   * what someone has to fix: config or the backend.
    */
   log: (
     level: LogLevel,
@@ -357,6 +389,7 @@ export async function handleAnotate(
   }
 
   const phone = maskPhone(parsed.body.phone, parsed.countryCode);
+  const telegram = maskTelegram(parsed.body.telegram_username);
   let response: Response;
   try {
     response = await deps.fetchImpl(
@@ -372,7 +405,7 @@ export async function handleAnotate(
       },
     );
   } catch {
-    deps.log("error", "anotate.backend_unreachable", { phone });
+    deps.log("error", "anotate.backend_unreachable", { phone, telegram });
     return redirect("/anotate/error");
   }
 
@@ -381,6 +414,7 @@ export async function handleAnotate(
   deps.log(backendLevel(response.status), "anotate.backend_status", {
     status: response.status,
     phone,
+    telegram,
   });
   if (response.status === 409 || response.status === 422) {
     const detail = await readDetail(response);
@@ -388,6 +422,8 @@ export async function handleAnotate(
       return redirect("/anotate/cerrado");
     if (response.status === 422 && detail === "invalid_phone")
       return redirect("/anotate?error=telefono");
+    if (response.status === 422 && detail === "invalid_telegram")
+      return redirect("/anotate?error=telegram");
   }
   return redirect("/anotate/error");
 }

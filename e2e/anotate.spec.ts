@@ -46,6 +46,16 @@ test.describe("/anotate: la página", () => {
       "href",
       NEXT.mazmo_url,
     );
+    // The Telegram field: a fixed @ glued to the input, and its hint.
+    const telegram = page.getByLabel("Usuario de Telegram");
+    await expect(telegram).toHaveAttribute("placeholder", "usuario");
+    await expect(telegram).toHaveAttribute("required", "");
+    await expect(telegram).toHaveAttribute("autocapitalize", "none");
+    await expect(telegram).toHaveAttribute("aria-describedby", "telegram-hint");
+    await expect(page.locator("#telegram-hint")).toHaveText(
+      "¿No tenés usuario? Se crea en Telegram, en Ajustes > Usuario.",
+    );
+    await expect(page.locator(".handle .at")).toHaveText("@");
     expect(errors).toEqual([]);
   });
 
@@ -118,6 +128,28 @@ test.describe("/anotate: la página", () => {
     );
   });
 
+  test("?error=telegram marca el usuario de Telegram", async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, "with-next");
+    await page.goto("/anotate?error=telegram");
+    const summary = page.getByTestId("anotate-error");
+    await expect(summary.getByRole("link")).toHaveAttribute(
+      "href",
+      "#telegram",
+    );
+    const telegram = page.getByLabel("Usuario de Telegram");
+    await expect(telegram).toHaveAttribute("aria-invalid", "true");
+    await expect(telegram).toHaveAttribute(
+      "aria-describedby",
+      "telegram-hint telegram-error",
+    );
+    await expect(page.locator("#telegram-error")).toHaveText(
+      "Revisá tu usuario de Telegram: de 5 a 32 letras, números o _.",
+    );
+  });
+
   test("?error=codigo marca el código de país", async ({ page, request }) => {
     await setScenario(request, "with-next");
     await page.goto("/anotate?error=codigo");
@@ -181,6 +213,7 @@ test.describe("/anotate: la página", () => {
     for (const path of [
       "/anotate",
       "/anotate?error=telefono",
+      "/anotate?error=telegram",
       "/anotate/listo",
       "/anotate/cerrado",
       "/anotate/error",
@@ -200,6 +233,7 @@ const VALID = {
   alias: "Luna",
   codigo: "+54",
   telefono: "11 1234-5678",
+  telegram: "@Luna_Tg",
   reglas: "on",
   mayor: "on",
   referido: "",
@@ -224,6 +258,7 @@ test.describe("/anotate: el envío", () => {
     await page.goto("/anotate");
     await page.getByLabel("¿Cómo querés que te llamemos?").fill("Luna");
     await page.getByLabel(/teléfono/i).fill("11 1234-5678");
+    await page.getByLabel("Usuario de Telegram").fill("@Luna_Tg");
     await page.getByLabel(/reglas/i).check();
     await page.getByLabel(/18/).check();
     await expect(
@@ -237,6 +272,7 @@ test.describe("/anotate: el envío", () => {
       meetup_id: NEXT.id,
       alias: "Luna",
       phone: "+541112345678",
+      telegram_username: "luna_tg",
       referred_by: null,
       accepted_rules: true,
       confirmed_adult: true,
@@ -260,6 +296,43 @@ test.describe("/anotate: el envío", () => {
       status: 303,
       location: "/anotate?error=telefono",
     });
+  });
+
+  test("Telegram inválido según el backend: 422 vuelve al form", async ({
+    request,
+  }, testInfo) => {
+    await setRegistrationMode(request, "invalid-telegram");
+    expect(await postAnotate(request, VALID, testIp(testInfo, 12))).toEqual({
+      status: 303,
+      location: "/anotate?error=telegram",
+    });
+  });
+
+  test("un link de t.me llega al backend como usuario", async ({
+    request,
+  }, testInfo) => {
+    expect(
+      await postAnotate(
+        request,
+        { ...VALID, telegram: "https://t.me/Luna_Tg" },
+        testIp(testInfo, 14),
+      ),
+    ).toEqual({ status: 303, location: "/anotate/listo" });
+    const last = await lastRegistration(request);
+    expect(last?.body).toMatchObject({ telegram_username: "luna_tg" });
+  });
+
+  test("Telegram inválido: vuelve al form sin llamar al backend", async ({
+    request,
+  }, testInfo) => {
+    expect(
+      await postAnotate(
+        request,
+        { ...VALID, telegram: "luna" },
+        testIp(testInfo, 13),
+      ),
+    ).toEqual({ status: 303, location: "/anotate?error=telegram" });
+    expect(await lastRegistration(request)).toBeNull();
   });
 
   test("backend caído: /anotate/error", async ({ page, request }, testInfo) => {

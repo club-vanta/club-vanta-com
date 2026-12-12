@@ -15,6 +15,8 @@ Everything we decide, build, or learn that gives context goes into this file or 
 - `docs/superpowers/plans/2026-11-23-sitio.md`: plan for the site and its infra in this repo.
 - `docs/superpowers/specs/2026-12-08-registro-sin-mazmo-design.md`: design for `/anotate` (requests from people without mazmo), spanning the backend, Velvet and this repo, built on per-org guests.
 - `docs/superpowers/plans/2026-12-10-registro-sin-mazmo.md`: plan for `/anotate` in three parts (backend, Velvet, site), with the API contract between them.
+- `docs/superpowers/specs/2026-12-12-telegram-anotate-design.md`: design for the required Telegram username on `/anotate`, across the backend, Velvet and this repo.
+- `docs/superpowers/plans/2026-12-12-telegram-anotate.md`: plan for the Telegram username, per repo.
 
 When a conversation settles something, update the matching file in the same turn.
 

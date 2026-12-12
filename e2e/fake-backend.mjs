@@ -38,6 +38,7 @@ const REGISTRATION_ANSWERS = {
   accept: [202, ""],
   closed: [409, JSON.stringify({ detail: "registration_closed" })],
   "invalid-phone": [422, JSON.stringify({ detail: "invalid_phone" })],
+  "invalid-telegram": [422, JSON.stringify({ detail: "invalid_telegram" })],
   down: [503, ""],
 };
 

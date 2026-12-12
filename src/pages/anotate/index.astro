@@ -15,6 +15,7 @@ const MESSAGES: Record<AnotateError, string> = {
   alias: "Poné cómo querés que te llamemos, hasta 64 letras.",
   telefono: "Revisá el número: tiene que tener código de área.",
   codigo: "Revisá el código de país: un + y hasta 4 números, como +54.",
+  telegram: "Revisá tu usuario de Telegram: de 5 a 32 letras, números o _.",
   reglas: "Para venir tenés que leer y aceptar las reglas.",
   mayor: "Los alters son solo para mayores de 18.",
   referido: "Acortalo un poco: hasta 200 letras.",
@@ -31,6 +32,7 @@ const TARGETS: Partial<Record<AnotateError, string>> = {
   alias: "alias",
   telefono: "telefono",
   codigo: "codigo",
+  telegram: "telegram",
   reglas: "reglas",
   mayor: "mayor",
   referido: "referido",
@@ -38,7 +40,7 @@ const TARGETS: Partial<Record<AnotateError, string>> = {
 };
 
 const STEPS = [
-  "Nos decís cómo llamarte y tu WhatsApp.",
+  "Nos decís cómo llamarte, tu WhatsApp y tu Telegram.",
   "Lo revisamos desde la organización.",
   "Si queda aprobado, te escribimos por WhatsApp.",
 ];
@@ -200,6 +202,36 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
             {error === "codigo" && (
               <p class="err" id="codigo-error">
                 {MESSAGES.codigo}
+              </p>
+            )}
+          </div>
+
+          <div class="field">
+            <label for="telegram">Usuario de Telegram</label>
+            <div class="handle">
+              <span class="at" aria-hidden="true">
+                @
+              </span>
+              <input
+                id="telegram"
+                name="telegram"
+                type="text"
+                placeholder="usuario"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="256"
+                required
+                {...errorProps("telegram", "telegram-hint")}
+              />
+            </div>
+            <p class="hint" id="telegram-hint">
+              ¿No tenés usuario? Se crea en Telegram, en Ajustes &gt; Usuario.
+            </p>
+            {error === "telegram" && (
+              <p class="err" id="telegram-error">
+                {MESSAGES.telegram}
               </p>
             )}
           </div>
@@ -481,6 +513,34 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
   }
 
   input[aria-invalid="true"] {
+    border-bottom-color: var(--red);
+  }
+
+  /* The @ sits glued to the input, like an input group. */
+  .handle {
+    display: flex;
+    min-width: 0;
+  }
+
+  .at {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-bottom: 2px solid var(--mute);
+    background: var(--ink);
+    color: var(--mute);
+    font-size: var(--text-body);
+    font-weight: 700;
+  }
+
+  .handle input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .handle:has(input[aria-invalid="true"]) .at {
     border-bottom-color: var(--red);
   }
 
