@@ -77,6 +77,7 @@ Learned while building the site. Each one cost time once. Every session adds to 
 
 - The user does not read specs or plans. After writing or changing one, have an AI agent review it against the real code before treating it as ready, fix what holds up, and report to the user only the decisions that are theirs and a short summary. Never ask "do you want to read it first?".
 - A plan split among parallel agents (one per repo) needs the API contract written first, in one file every agent reads, with exact names, routes and error shapes. Gaps the agents find go back into that file and to the other agents.
+- Background implementer agents stop mid-task when the usage limit hits, leaving uncommitted half work in each repo. Do not launch several near the limit, and have them commit after every passing step, not once per task.
 - Cross-repo cutovers (backend plus Velvet): a short Velvet outage announced as maintenance is fine, so plan one cutover, not expand and contract phases. Merging Velvet to `main` deploys it (Cloudflare Pages), so "merge without deploying" is not an option.
 
 **Pull requests**

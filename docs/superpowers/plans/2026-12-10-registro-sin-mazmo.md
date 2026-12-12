@@ -17,7 +17,7 @@
 - La respuesta pública a un pedido válido es siempre `202` sin cuerpo.
 - Teléfonos en E.164; móviles argentinos siempre `+549...`. En logs y en `event_log.reason`, nunca el número completo.
 - Ramas: backend y Velvet en `feat/registro-sin-mazmo`; sitio en `feat/anotate`.
-- Orden de deploy: backend (Parte A) antes que Velvet (Parte B), Velvet antes que el sitio (Parte C). El sitio no se despliega hasta resolver la pregunta abierta 3 del spec (las reglas prohíben venir sin perfil de mazmo).
+- Orden de deploy: backend (Parte A) antes que Velvet (Parte B), Velvet antes que el sitio (Parte C). El cambio de la regla de mazmo (Task C7) sale en la misma PR que `/anotate`.
 - Cada repo sigue su `CLAUDE.md`, incluida su sección "Traps and practices", y suma ahí lo que cueste tiempo.
 - Copy del sitio en voseo, marcado `COPY PROVISORIO` hasta que lo revise el usuario.
 
@@ -1817,3 +1817,25 @@ En el log del job "Create or update the Preview", ninguna advertencia de binding
 6. **`ratelimits` dentro de `previews`:** la doc de Previews lista vars y bindings de datos para ese bloque, pero no menciona `ratelimits`. El spec pide repetirlo; C6 Step 5 verifica en el log de la Preview que no falte. Si Wrangler lo rechaza ahí, la Preview queda sin límite: no llama al backend, así que el riesgo es bajo.
 7. **`secrets.required` en `wrangler.jsonc`** haría fallar el deploy si falta un secret (https://developers.cloudflare.com/workers/wrangler/configuration/#secrets-configuration-property), pero no está claro cómo interactúa con `wrangler preview` (las Previews no tienen `ALTERS_API_TOKEN` a propósito). No se usa; el runbook verifica con `wrangler secret list`.
 8. **Teléfono partido en código y número:** el spec dice "teléfono (con código de país; por defecto +54)". El plan lo resuelve con dos campos (`codigo` con `+54` y `telefono`); el Worker los une y el backend normaliza. Es una decisión de UI que el usuario puede cambiar en la revisión de copy.
+
+### Task C7: La regla de mazmo cambia con `/anotate`
+
+El club decidió (2026-12-10) cambiar la regla que prohíbe participar sin perfil de mazmo. El cambio sale en la misma PR que `/anotate`, nunca antes: sin el form, la regla nueva prometería algo que no existe. La regla y el carnet ya están aprobados; el párrafo de `/primera-vez` queda `COPY PROVISORIO` hasta que lo apruebe el usuario.
+
+**Files:**
+- Modify: `src/pages/reglas.astro:42` (la regla)
+- Modify: `src/pages/primera-vez.astro:22` (lista "No") y `:88-94` ("¿Cómo me anoto?")
+- Modify: `src/components/Carnet.astro:29-33` (casilla "Perfil en mazmo")
+- Modify: `docs/reglas-v0.2.md` (nota arriba de la transcripción: la regla de la línea 17 cambió el 2026-12-10, con el texto nuevo; la transcripción del PDF no se toca)
+- Test: los e2e que ya cubren `/reglas`, `/primera-vez` y la home (`grep -rn "perfil" e2e tests`), ajustados al texto nuevo.
+
+**Texto propuesto (provisorio):**
+- Regla (aprobada por el usuario el 2026-12-10, va tal cual): "Para participar hay que tener perfil en mazmo.net, o pedir tu lugar en club-vanta.com/anotate y que el staff lo apruebe."
+- `/primera-vez`, "¿Cómo me anoto?": se mantiene el párrafo de mazmo y se suma: "Si no tenés mazmo, pedí tu lugar en `/anotate` (link). El staff revisa cada pedido y, si va, te escribe por WhatsApp."
+- `/primera-vez`, lista "No": se saca "Venir sin perfil en mazmo." Si la grilla queda despareja con cinco ítems, se revisa a 375, 1440 y 2560 px; no se inventa un ítem nuevo.
+- Carnet (aprobado por el usuario el 2026-12-10, va tal cual): "Perfil en mazmo" pasa a "Anotado"; la línea chica, "Por mazmo o por club-vanta.com/anotate".
+
+- [ ] **Step 1:** ajustar los tests e2e al texto nuevo y verlos fallar (`direnv exec . npm run test:e2e`).
+- [ ] **Step 2:** cambiar los cuatro archivos.
+- [ ] **Step 3:** `npm run check`, `test:run`, `test:e2e`, `build`; captura de `/reglas`, `/primera-vez` y la home a 375, 1440 y 2560 px.
+- [ ] **Step 4:** commit `docs+site: rule on mazmo profile changes with /anotate`.
