@@ -1,6 +1,6 @@
 # club-vanta.com
 
-Sitio público de Club Vanta, un club social sin fines de lucro que organiza alters (encuentros en bares de San Telmo, Buenos Aires) para la comunidad de mazmo.net. Tiene la home, con el próximo alter y los pasados, y la página `/reglas`.
+Sitio público de Club Vanta, un club social sin fines de lucro que organiza alters (encuentros en bares de San Telmo, Buenos Aires) para la comunidad de mazmo.net. Tiene la home, con el próximo alter, el archivo de alters (`/alters`), las reglas (`/reglas`), la guía para la primera vez (`/primera-vez`), la música (`/musica`) y `/anotate`, donde alguien sin perfil en mazmo pide su lugar en el próximo alter.
 
 Está hecho con Astro 6 y corre en Cloudflare Workers. Lee la lista de alters de `GET /public/alters` del backend (`https://api-alter-tracker.club-vanta.com`) y, si el backend falla, usa la última copia guardada en la caché del Worker. Es un mejor esfuerzo: la Cache API de Workers es por centro de datos, así que una copia guardada en uno no está en los otros.
 

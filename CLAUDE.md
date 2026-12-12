@@ -53,7 +53,9 @@ Learned while building the site. Each one cost time once. Every session adds to 
 - `tofu providers schema -json` needs the S3 backend initialized: after `tofu init -backend=false` it fails with "Backend initialization required". Without credentials, check a new resource with `tofu init -backend=false && tofu validate`, which already rejects unknown or missing attributes.
 - The e2e teardown and `npm run preview` leave `workerd` and `astro preview` running. Find them with `pgrep -x workerd` and `pgrep -af "astro preview"`, then kill them by PID before finishing. Never `pkill -f workerd`: `-f` also matches the agent's own shell when its command line mentions workerd, and kills it (exit 144). For the same reason `pgrep -af "astro preview"` lists the agent's own shell too: check each PID with `ps -o pid,ppid,args -p <pids>` and kill only `workerd`, `node .../astro preview` and its `npm exec` parent.
 - Unit tests with a mocked `fetchImpl` do not catch this: in the Worker, `deps.fetchImpl(...)` with `fetchImpl: fetch` throws "Illegal invocation" (the call passes `deps` as `this`), and the catch turns it into a quiet failure. Pass a wrapper (`(input, init) => fetch(input, init)`) or destructure it before calling, as `get-alters.ts` does.
-- `POST /api/anotate` allows 3 requests a minute per IP, and the limiter keeps counting across tests, projects and `--repeat-each`. Give each e2e request its own IP with `testIp(testInfo, n)` from `e2e/helpers.ts`.
+- `POST /api/anotate` allows 3 requests a minute per IP, and the limiter keeps counting across tests, projects and `--repeat-each`. Direct POSTs in e2e need `Origin: http://127.0.0.1:4321` (Astro `checkOrigin` answers 403 without it) and a `CF-Connecting-IP` of their own: use `postAnotate` with `testIp(testInfo, n)` from `e2e/helpers.ts`, or the limit leaks between tests.
+- Turnstile's test secret `1x0000000000000000000000000000000AA` accepts any token, not only the dummy one, and siteverify answers `hostname: "example.com"`. To test a failing Turnstile, use the fake siteverify (`POST /__turnstile/fail`), and keep `example.com` only in the `previews` and `env.e2e` hostnames (`tests/wrangler-config.test.ts` checks it).
+- `wrangler deploy --dry-run` cuts var values at about 35 characters (`"https://api-alter-tracker.club-vanta...."`). A CI check on a value from its output can match a prefix or a short value (a sitekey), not a long one.
 
 **Accessibility and CSS**
 
@@ -61,6 +63,7 @@ Learned while building the site. Each one cost time once. Every session adds to 
 - Build composed strings in the frontmatter, not as adjacent `{}` expressions in markup: Astro leaves double spaces between them.
 - A grid item that is itself a grid needs `align-content: start` when it sits in a multi-column grid row; otherwise the shorter item spreads the extra height between its rows.
 - Long links in narrow columns (the footer) need `overflow-wrap: anywhere`.
+- A link inside running text needs its own color: the browser's default blue fails axe contrast on the dark background. Copy the `a` rule of `/primera-vez` (paper, underlined, with a `focus-visible` outline).
 
 **Data and copy**
 
@@ -83,9 +86,10 @@ Learned while building the site. Each one cost time once. Every session adds to 
 
 ## Where things live
 
+- `src/pages/anotate/` (`/anotate`: the open alter and the form for people without mazmo, plus the `listo`, `cerrado` and `error` pages) and `src/pages/api/anotate.ts` (the form's POST, wires the Worker env to `handleAnotate`).
 - `src/pages/index.astro` (home, server-rendered, reads alters), `src/pages/reglas.astro` (also server-rendered because of `output: "server"`; static text of `docs/reglas-v0.2.md`), `src/pages/musica.astro` (the Spotify playlist, link in `src/lib/playlist.ts`), `src/pages/alters.astro` (archive of every alter, server-rendered) and `src/pages/primera-vez.astro` (guide for a first alter, static text taken from the rules and `docs/contexto.md`).
 - `src/components/`: one file per section. `src/layouts/Base.astro`: head, fonts, the script that removes broken cover images. `src/layouts/Inner.astro`: the shell of every page but the home (VANTA rail, back link, footer).
-- `src/lib/`: `alters.ts` (pick next and past alters, format dates), `get-alters.ts` and `snapshot-cache.ts` (fetch with timeout, cache fallback), `load-alters.ts` (wires them to the Worker env, used by every page that reads alters), `www-redirect.ts` (used by `src/middleware.ts`).
+- `src/lib/`: `alters.ts` (pick next and past alters, format dates), `get-alters.ts` and `snapshot-cache.ts` (fetch with timeout, cache fallback), `load-alters.ts` (wires them to the Worker env, used by every page that reads alters; `loadAlters` returns `{ alters, source }`, so a page can tell live data from the cached copy), `anotate.ts` (the /anotate POST: rate limit, body size, Turnstile, fields, backend call, masked logs), `www-redirect.ts` (used by `src/middleware.ts`).
 - `src/styles/tokens.css`: the only place where colors and scale values are written. `tests/anti-ai-look.test.ts` enforces it.
 - `e2e/`: specs, `fake-backend.mjs` and `fixtures.mjs` (scenarios: with-next, no-next, down, slow, and more).
 - `public/`: logo SVGs, favicon, `robots.txt` (indexing allowed).
