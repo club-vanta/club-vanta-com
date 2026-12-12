@@ -6,14 +6,11 @@ import AnotateResult from "../../components/AnotateResult.astro";
 // The flag is set only in the `previews` block of wrangler.jsonc, so a
 // production Worker without its token shows the normal error.
 const preview = env.ANOTATE_PREVIEW === "true";
-// COPY PROVISORIO
 const band = preview
   ? "Esta vista previa no envía pedidos."
   : "No pudimos recibir tu pedido, probá más tarde.";
 ---
 
-{/* COPY PROVISORIO */}
 <AnotateResult title="No llegó · Club Vanta" heading="No llegó" band={band}>
-  {/* COPY PROVISORIO */}
   <a href="/anotate">Volver al pedido</a>
 </AnotateResult>
