@@ -19,7 +19,6 @@ const NO = [
   "Fotos adentro o en la vereda.",
   "Desnudez completa.",
   "Entrar con bebida o comida de afuera.",
-  "Venir sin perfil en mazmo.",
   "Revelar quién estuvo (doxeo).",
 ];
 ---
@@ -90,6 +89,12 @@ const NO = [
           Necesitás un perfil en mazmo. Cada alter se publica en la comunidad{" "}
           <a href={EVENTOS}>+eventos-reuniones-argentina</a>: te anotás en ese
           post.
+        </p>
+        {/* COPY PROVISORIO: pending the user's review (plan task C7). */}
+        <p>
+          Si no tenés mazmo, pedí tu lugar en{" "}
+          <a href="/anotate">club-vanta.com/anotate</a>. El staff revisa cada
+          pedido y, si va, te escribe por WhatsApp.
         </p>
       </li>
       <li class="key">
@@ -325,7 +330,9 @@ const NO = [
     line-height: 0.95;
   }
 
+  /* A second paragraph would otherwise land in the number column. */
   .faq p {
+    grid-column: 2;
     max-width: 60ch;
     margin: var(--space-8) 0 0;
     font-size: var(--text-lead);

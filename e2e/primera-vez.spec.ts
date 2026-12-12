@@ -40,6 +40,21 @@ test.describe("/primera-vez", () => {
     ).toBeVisible();
     await expect(page.getByTestId("no")).toContainText("Prácticas");
     await expect(page.getByTestId("no")).toContainText("Fotos adentro");
+    await expect(page.getByTestId("no")).not.toContainText("mazmo");
+  });
+
+  test("sin mazmo: la respuesta de cómo anotarse lleva a /anotate", async ({
+    page,
+  }) => {
+    await page.goto("/primera-vez");
+    const answer = page
+      .getByTestId("faq")
+      .locator("li")
+      .filter({ hasText: "¿Cómo me anoto?" });
+    await expect(answer).toContainText("Si no tenés mazmo");
+    await expect(
+      answer.getByRole("link", { name: "club-vanta.com/anotate" }),
+    ).toHaveAttribute("href", "/anotate");
   });
 
   test("lleva a las reglas, a mazmo y al próximo alter", async ({ page }) => {

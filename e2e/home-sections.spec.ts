@@ -58,10 +58,11 @@ test.describe("resto de la home", () => {
       await expect(carnet).toContainText("PARA VENIR AL ALTER");
       const steps = carnet.locator("ol > li");
       await expect(steps).toHaveCount(3);
-      await expect(steps.nth(0)).toContainText("Perfil en mazmo");
+      await expect(steps.nth(0)).toContainText("Anotado");
       await expect(steps.nth(0)).toContainText(
-        "Sin perfil no se puede entrar.",
+        "Por mazmo o por club-vanta.com/anotate",
       );
+      await expect(carnet).not.toContainText("Perfil en mazmo");
       await expect(steps.nth(1)).toContainText("Anotate en el post");
       await expect(steps.nth(1)).toContainText(
         "¿No podés exponerte? Lista discreta, por privado.",
@@ -78,7 +79,7 @@ test.describe("resto de la home", () => {
       const carnet = page.getByTestId("carnet");
       const boxes = carnet.getByRole("checkbox");
       await expect(boxes).toHaveCount(3);
-      const first = carnet.getByRole("checkbox", { name: "Perfil en mazmo" });
+      const first = carnet.getByRole("checkbox", { name: "Anotado" });
       await expect(first).not.toBeChecked();
       await carnet.locator(".box").first().click();
       await expect(first).toBeChecked();
