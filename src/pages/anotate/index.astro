@@ -152,7 +152,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 
           <div class="field">
             {/* COPY PROVISORIO */}
-            <label for="alias">Alias</label>
+            <label for="alias">¿Cómo querés que te llamemos?</label>
             <input
               id="alias"
               name="alias"
@@ -160,8 +160,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
               autocomplete="nickname"
               maxlength="64"
               required
-              {...errorProps("alias")}
+              {...errorProps("alias", "alias-hint")}
             />
+            <p class="hint" id="alias-hint">
+              No hace falta que sea tu nombre real.
+            </p>
             {error === "alias" && (
               <p class="err" id="alias-error">
                 {MESSAGES.alias}
