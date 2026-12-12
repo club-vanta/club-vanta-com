@@ -8,9 +8,16 @@ import { loadAlters } from "../../lib/load-alters";
 const MAZMO = "https://mazmo.net/@ClubVanta";
 
 // COPY PROVISORIO
+const TITLE = "Anotate sin mazmo · Club Vanta";
+// COPY PROVISORIO
+const DESCRIPTION =
+  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: el staff revisa cada pedido y, si va, te escribe por WhatsApp.";
+
+// COPY PROVISORIO
 const MESSAGES: Record<AnotateError, string> = {
   alias: "Poné un alias de hasta 64 letras.",
   telefono: "Revisá el número: tiene que tener código de área.",
+  codigo: "Revisá el código de país: un + y hasta 4 números, como +54.",
   reglas: "Para venir tenés que leer y aceptar las reglas.",
   mayor: "Los alters son solo para mayores de 18.",
   referido: "Acortalo un poco: hasta 200 letras.",
@@ -19,14 +26,18 @@ const MESSAGES: Record<AnotateError, string> = {
   limite: "Mandaste varios pedidos seguidos. Esperá un minuto.",
 };
 
-/** The element the summary links to, when the error has one. */
+/**
+ * The element the summary links to, when the error has one. Turnstile's
+ * widget is not focusable, so its error links to the send button.
+ */
 const TARGETS: Partial<Record<AnotateError, string>> = {
   alias: "alias",
   telefono: "telefono",
+  codigo: "codigo",
   reglas: "reglas",
   mayor: "mayor",
   referido: "referido",
-  turnstile: "turnstile",
+  turnstile: "enviar",
 };
 
 // COPY PROVISORIO
@@ -59,11 +70,7 @@ const open = selectOpenAlter(alters, source);
 Astro.response.headers.set("Cache-Control", "public, max-age=60");
 ---
 
-<Inner
-  title="Anotate sin mazmo · Club Vanta"
-  description="¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: el staff revisa cada pedido y, si va, te escribe por WhatsApp."
-  wide
->
+<Inner title={TITLE} description={DESCRIPTION} wide>
   {/* COPY PROVISORIO */}
   <div class="head">
     <h1 class="cond">
@@ -82,6 +89,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 
   {open ? (
     <div class="layout">
+      {/* COPY PROVISORIO: aria-label and the flyer's alt text. */}
       <section class="alter" data-testid="anotate-alter" aria-label="Alter">
         <div class="cover">
           <span class="blank cond" aria-hidden="true">
@@ -111,8 +119,18 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
           pedido y, si va, te escribe por WhatsApp.
         </p>
 
+        {/* Focused on load, so a screen reader starts at the error after
+            the redirect, with or without JavaScript. The rule warns about
+            autofocus moving people around; here it is the point. */}
+        {/* eslint-disable astro/jsx-a11y/no-autofocus */}
         {error && (
-          <div class="summary" role="alert" data-testid="anotate-error">
+          <div
+            class="summary"
+            role="alert"
+            tabindex="-1"
+            autofocus
+            data-testid="anotate-error"
+          >
             {/* COPY PROVISORIO */}
             <p class="cond">No pudimos mandar el pedido</p>
             {TARGETS[error] ? (
@@ -122,6 +140,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
             )}
           </div>
         )}
+        {/* eslint-enable astro/jsx-a11y/no-autofocus */}
 
         <form
           class="form"
@@ -162,6 +181,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
                 inputmode="tel"
                 autocomplete="tel-country-code"
                 maxlength="5"
+                {...errorProps("codigo")}
               />
             </div>
             <div class="field">
@@ -185,6 +205,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
             {error === "telefono" && (
               <p class="err" id="telefono-error">
                 {MESSAGES.telefono}
+              </p>
+            )}
+            {error === "codigo" && (
+              <p class="err" id="codigo-error">
+                {MESSAGES.codigo}
               </p>
             )}
           </div>
@@ -261,12 +286,13 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
           </noscript>
 
           {/* COPY PROVISORIO */}
-          <button class="send cond" type="submit">
+          <button class="send cond" type="submit" id="enviar">
             Pedir mi lugar
           </button>
         </form>
       </div>
 
+      {/* COPY PROVISORIO */}
       <ol class="steps" aria-label="Cómo sigue">
         {STEPS.map((step) => (
           <li>{step}</li>

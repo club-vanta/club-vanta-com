@@ -22,14 +22,7 @@ function verifyUrl(): string {
 
 export const POST: APIRoute = async (context) => {
   const { request } = context;
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return context.redirect("/anotate?error=alter", 303);
-  }
-
-  const target = await handleAnotate(form, {
+  const result = await handleAnotate(request, {
     limiter: env.ANOTATE_RATE_LIMITER,
     ip: request.headers.get("CF-Connecting-IP"),
     turnstile: {
@@ -43,16 +36,13 @@ export const POST: APIRoute = async (context) => {
     },
     apiUrl: env.ALTERS_API_URL,
     apiToken: env.ALTERS_API_TOKEN,
+    preview: env.ANOTATE_PREVIEW === "true",
     fetchImpl,
     timeoutMs: TIMEOUT_MS,
-    log: (event, data) => {
-      const write =
-        event === "anotate.limiter_error" ||
-        event === "anotate.backend_unreachable"
-          ? console.error
-          : console.log;
-      write(event, data ?? {});
-    },
+    log: (level, event, data) =>
+      (level === "error" ? console.error : console.log)(event, data ?? {}),
   });
-  return context.redirect(target, 303);
+  return result.status === 303
+    ? context.redirect(result.location, 303)
+    : new Response(null, { status: result.status });
 };

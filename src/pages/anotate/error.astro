@@ -3,7 +3,9 @@ import { env } from "cloudflare:workers";
 import AnotateResult from "../../components/AnotateResult.astro";
 
 // Previews have no API token and never send requests (spec, section 7).
-const preview = !env.ALTERS_API_TOKEN;
+// The flag is set only in the `previews` block of wrangler.jsonc, so a
+// production Worker without its token shows the normal error.
+const preview = env.ANOTATE_PREVIEW === "true";
 // COPY PROVISORIO
 const band = preview
   ? "Esta vista previa no envía pedidos."

@@ -14,10 +14,15 @@ declare module "cloudflare:workers" {
     TURNSTILE_SITE_KEY: string;
     /** Hostnames siteverify may report, separated by commas. */
     TURNSTILE_HOSTNAMES: string;
-    /** Secret in production; the public test secret in Previews and e2e. */
-    TURNSTILE_SECRET_KEY: string;
+    /**
+     * Secret in production, absent until it is loaded; the public test
+     * secret in Previews and e2e.
+     */
+    TURNSTILE_SECRET_KEY?: string;
     /** Backend API token, secret only in production; absent in Previews. */
     ALTERS_API_TOKEN?: string;
+    /** "true" only in pull request Previews, which have no API token. */
+    ANOTATE_PREVIEW?: string;
     /** Fake siteverify of the e2e build, used only when it is local. */
     TURNSTILE_VERIFY_URL?: string;
     /** Rate limit of POST /api/anotate. */

@@ -97,6 +97,8 @@ test.describe("/anotate: la página", () => {
     const summary = page.getByTestId("anotate-error");
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAttribute("role", "alert");
+    // Focused on load, without any script of the site.
+    await expect(summary).toBeFocused();
     await expect(summary.getByRole("link")).toHaveAttribute(
       "href",
       "#telefono",
@@ -114,6 +116,36 @@ test.describe("/anotate: la página", () => {
       "aria-invalid",
       "true",
     );
+  });
+
+  test("?error=codigo marca el código de país", async ({ page, request }) => {
+    await setScenario(request, "with-next");
+    await page.goto("/anotate?error=codigo");
+    const summary = page.getByTestId("anotate-error");
+    await expect(summary).toBeFocused();
+    await expect(summary.getByRole("link")).toHaveAttribute("href", "#codigo");
+    const code = page.locator('input[name="codigo"]');
+    await expect(code).toHaveAttribute("aria-invalid", "true");
+    await expect(code).toHaveAttribute("aria-describedby", "codigo-error");
+    await expect(page.locator("#codigo-error")).toHaveText(
+      "Revisá el código de país: un + y hasta 4 números, como +54.",
+    );
+    await expect(page.locator('input[name="telefono"]')).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  test("?error=turnstile linkea al botón de enviar", async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, "with-next");
+    await page.goto("/anotate?error=turnstile");
+    const link = page.getByTestId("anotate-error").getByRole("link");
+    await expect(link).toHaveAttribute("href", "#enviar");
+    await link.click();
+    await expect(page.getByRole("button", { name: /pedir/i })).toBeFocused();
   });
 
   test("?error=cualquiera se ignora", async ({ page, request }) => {
@@ -273,6 +305,31 @@ test.describe("/anotate: el envío", () => {
     expect(
       await postAnotate(request, withoutAdult, testIp(testInfo, 6)),
     ).toEqual({ status: 303, location: "/anotate?error=mayor" });
+    expect(await lastRegistration(request)).toBeNull();
+  });
+
+  test("código de país inválido: vuelve al form marcando el código", async ({
+    request,
+  }, testInfo) => {
+    expect(
+      await postAnotate(
+        request,
+        { ...VALID, codigo: "AR" },
+        testIp(testInfo, 10),
+      ),
+    ).toEqual({ status: 303, location: "/anotate?error=codigo" });
+    expect(await lastRegistration(request)).toBeNull();
+  });
+
+  test("cuerpo de más de 8 KB: 413 sin llamar al backend", async ({
+    request,
+  }, testInfo) => {
+    const result = await postAnotate(
+      request,
+      { ...VALID, referido: "x".repeat(9000) },
+      testIp(testInfo, 11),
+    );
+    expect(result.status).toBe(413);
     expect(await lastRegistration(request)).toBeNull();
   });
 

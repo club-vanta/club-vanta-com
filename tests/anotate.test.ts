@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   handleAnotate,
+  limitKey,
   maskPhone,
+  MAX_BODY_BYTES,
   parseAnotateForm,
   SITEVERIFY_URL,
   verifyTurnstile,
   type AnotateDeps,
+  type LogLevel,
   type TurnstileDeps,
 } from "../src/lib/anotate";
 
@@ -28,6 +31,22 @@ function form(over: Record<string, string | null> = {}) {
   for (const [k, v] of Object.entries({ ...base, ...over }))
     if (v !== null) f.set(k, v);
   return f;
+}
+
+/** The POST a browser sends for `f`: form-urlencoded, with its length. */
+function post(f: FormData, headers: Record<string, string> = {}): Request {
+  const body = new URLSearchParams(
+    [...f.entries()].map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return new Request("https://club-vanta.com/api/anotate", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Content-Length": String(new TextEncoder().encode(body).length),
+      ...headers,
+    },
+    body,
+  });
 }
 
 function json(body: unknown, status = 200) {
@@ -62,8 +81,7 @@ const hang: Respond = (signal) =>
 
 function turnstileDeps(
   respond: Respond,
-  over: Partial<TurnstileDeps> = {},
-): TurnstileDeps & { calls: Call[] } {
+): TurnstileDeps & { secret: string; calls: Call[] } {
   const { calls, fetchImpl } = fakeFetch(respond);
   return {
     secret: "s3cret",
@@ -72,24 +90,34 @@ function turnstileDeps(
     fetchImpl,
     timeoutMs: 50,
     calls,
-    ...over,
   };
 }
 
 const passes: Respond = async () =>
   json({ success: true, hostname: "club-vanta.com" });
 
+interface Log {
+  level: LogLevel;
+  event: string;
+  data?: Record<string, string | number>;
+}
+
 function makeDeps(
   backend: Respond,
   over: {
     turnstile?: Respond;
+    secret?: string | undefined;
     limit?: () => Promise<{ success: boolean }>;
     apiToken?: string | undefined;
+    preview?: boolean;
   } = {},
 ) {
-  const turnstile = turnstileDeps(over.turnstile ?? passes);
+  const turnstile: TurnstileDeps & { calls: Call[] } = turnstileDeps(
+    over.turnstile ?? passes,
+  );
+  if ("secret" in over) turnstile.secret = over.secret;
   const backendFetch = fakeFetch(backend);
-  const logs: { event: string; data?: Record<string, string | number> }[] = [];
+  const logs: Log[] = [];
   const limits: string[] = [];
   const deps: AnotateDeps = {
     limiter: {
@@ -102,9 +130,11 @@ function makeDeps(
     turnstile,
     apiUrl: API,
     apiToken: "apiToken" in over ? over.apiToken : "tok-e2e",
+    preview: over.preview ?? false,
     fetchImpl: backendFetch.fetchImpl,
     timeoutMs: 50,
-    log: (event, data) => logs.push({ event, data }),
+    log: (level, event, data) =>
+      logs.push(data === undefined ? { level, event } : { level, event, data }),
   };
   return {
     deps,
@@ -115,15 +145,63 @@ function makeDeps(
   };
 }
 
+/** Where handleAnotate sends the person, or the status it answers with. */
+async function submit(
+  request: Request,
+  deps: AnotateDeps,
+): Promise<string | number> {
+  const result = await handleAnotate(request, deps);
+  return result.status === 303 ? result.location : result.status;
+}
+
 describe("maskPhone", () => {
-  it("keeps the first five and last four digits", () => {
-    expect(maskPhone("+5491112345678")).toBe("+54911****5678");
+  it("keeps the country code and the last four digits", () => {
+    expect(maskPhone("+5491112345678", "54")).toBe("+54*******5678");
+  });
+  it("keeps only the last four digits without a known country code", () => {
+    expect(maskPhone("+5491112345678", null)).toBe("+*********5678");
+  });
+  it("ignores a country code the number does not start with", () => {
+    expect(maskPhone("+5491112345678", "598")).toBe("+*********5678");
   });
   it("masks short numbers but the last two", () => {
-    expect(maskPhone("12345")).toBe("***45");
+    expect(maskPhone("12345", null)).toBe("***45");
   });
   it("keeps the separators", () => {
-    expect(maskPhone("+54 9 11 1234-5678")).toBe("+54 9 11 ****-5678");
+    expect(maskPhone("+54 9 11 1234-5678", "54")).toBe("+54 * ** ****-5678");
+  });
+  it.each(
+    [10, 11, 12, 13].flatMap((total) =>
+      ["1", "54", "598", null].map((code) => [total, code] as const),
+    ),
+  )("masks a %i digit number with code %s", (total, code) => {
+    const prefix = code ?? "";
+    const rest = "9".repeat(total - prefix.length - 4);
+    const masked = maskPhone(`+${prefix}${rest}5678`, code);
+    const hidden = masked.split("*").length - 1;
+    expect(hidden).toBeGreaterThanOrEqual(total - 4 - prefix.length);
+    expect(masked.endsWith("5678")).toBe(true);
+  });
+});
+
+describe("limitKey", () => {
+  it("keys an IPv4 address on the whole address", () => {
+    expect(limitKey("203.0.113.7")).toBe("anotate:203.0.113.7");
+  });
+  it("keys an unknown address on unknown", () => {
+    expect(limitKey(null)).toBe("anotate:unknown");
+  });
+  it.each([
+    ["2001:db8:85a3:1:abcd:ef01:2345:6789", "2001:db8:85a3:1"],
+    ["2001:DB8:85A3:0001::1", "2001:db8:85a3:1"],
+    ["2001:db8::1", "2001:db8:0:0"],
+    ["::1", "0:0:0:0"],
+    ["2001:db8:85a3:1::ffff:1.2.3.4", "2001:db8:85a3:1"],
+  ])("keys the IPv6 address %s on its /64 %s", (ip, prefix) => {
+    expect(limitKey(ip)).toBe(`anotate:${prefix}::/64`);
+  });
+  it("gives two addresses of the same /64 the same key", () => {
+    expect(limitKey("2001:db8:1:2::a")).toBe(limitKey("2001:db8:1:2:ffff::b"));
   });
 });
 
@@ -131,6 +209,7 @@ describe("parseAnotateForm", () => {
   it("builds the body with the country code and digits only", () => {
     expect(parseAnotateForm(form())).toEqual({
       ok: true,
+      countryCode: "54",
       body: {
         meetup_id: META,
         alias: "Luna",
@@ -146,8 +225,11 @@ describe("parseAnotateForm", () => {
     expect(r.ok && r.body.phone).toBe("+540111544445555");
   });
   it("uses a number that already has + and drops the code field", () => {
-    const r = parseAnotateForm(form({ telefono: "+54 9 11 1234-5678" }));
+    const r = parseAnotateForm(
+      form({ codigo: "AR", telefono: "+54 9 11 1234-5678" }),
+    );
     expect(r.ok && r.body.phone).toBe("+5491112345678");
+    expect(r.ok && r.countryCode).toBeNull();
   });
   it("accepts a code without + and dots or parentheses in the number", () => {
     const r = parseAnotateForm(
@@ -167,7 +249,9 @@ describe("parseAnotateForm", () => {
     [{ telefono: "llamame" }, "telefono"],
     [{ telefono: "12345" }, "telefono"],
     [{ telefono: null }, "telefono"],
-    [{ codigo: "AR" }, "telefono"],
+    [{ codigo: "AR" }, "codigo"],
+    [{ codigo: "" }, "codigo"],
+    [{ codigo: "+12345" }, "codigo"],
     [{ reglas: null }, "reglas"],
     [{ reglas: "yes" }, "reglas"],
     [{ mayor: null }, "mayor"],
@@ -182,7 +266,9 @@ describe("parseAnotateForm", () => {
 describe("verifyTurnstile", () => {
   it("passes on success with a listed hostname", async () => {
     const deps = turnstileDeps(passes);
-    expect(await verifyTurnstile("tok", "203.0.113.7", deps)).toBe(true);
+    expect(await verifyTurnstile("tok", "203.0.113.7", deps)).toEqual({
+      success: true,
+    });
   });
   it("sends secret, response and remoteip form-urlencoded", async () => {
     const deps = turnstileDeps(passes);
@@ -209,32 +295,66 @@ describe("verifyTurnstile", () => {
     const deps = turnstileDeps(async () =>
       json({ success: true, hostname: "evil.example" }),
     );
-    expect(await verifyTurnstile("tok", null, deps)).toBe(false);
+    expect(await verifyTurnstile("tok", null, deps)).toEqual({
+      success: false,
+      reason: "hostname",
+    });
   });
-  it("fails when siteverify says no", async () => {
+  it("fails with the error codes when siteverify says no", async () => {
     const deps = turnstileDeps(async () =>
-      json({ success: false, "error-codes": ["invalid-input-response"] }),
+      json({
+        success: false,
+        "error-codes": ["invalid-input-response", "timeout-or-duplicate"],
+      }),
     );
-    expect(await verifyTurnstile("tok", null, deps)).toBe(false);
+    expect(await verifyTurnstile("tok", null, deps)).toEqual({
+      success: false,
+      reason: "invalid-input-response,timeout-or-duplicate",
+    });
   });
-  it.each<[string, Respond]>([
+  it("keeps only well-formed error codes", async () => {
+    const deps = turnstileDeps(async () =>
+      json({ success: false, "error-codes": ["Luna 11 1234", 7, "bad-x"] }),
+    );
+    expect(await verifyTurnstile("tok", null, deps)).toEqual({
+      success: false,
+      reason: "bad-x",
+    });
+  });
+  it.each<[string, Respond, string]>([
     [
       "HTTP 500",
       async () => json({ success: true, hostname: "club-vanta.com" }, 500),
+      "status_500",
     ],
-    ["broken JSON", async () => new Response("{nope", { status: 200 })],
-    ["a fetch that throws", async () => Promise.reject(new TypeError("net"))],
-    ["a timeout", hang],
-  ])("fails on %s", async (_, respond) => {
+    [
+      "broken JSON",
+      async () => new Response("{nope", { status: 200 }),
+      "unreachable",
+    ],
+    [
+      "a fetch that throws",
+      async () => Promise.reject(new TypeError("net")),
+      "unreachable",
+    ],
+    ["a timeout", hang, "unreachable"],
+    ["no error codes", async () => json({ success: false }), "rejected"],
+  ])("fails on %s", async (_, respond, reason) => {
     const deps = turnstileDeps(respond);
-    expect(await verifyTurnstile("tok", null, deps)).toBe(false);
+    expect(await verifyTurnstile("tok", null, deps)).toEqual({
+      success: false,
+      reason,
+    });
   });
   it.each([
     ["empty", ""],
     ["longer than 2048", "x".repeat(2049)],
   ])("fails for an %s token without calling siteverify", async (_, token) => {
     const deps = turnstileDeps(passes);
-    expect(await verifyTurnstile(token, null, deps)).toBe(false);
+    expect(await verifyTurnstile(token, null, deps)).toEqual({
+      success: false,
+      reason: "token_shape",
+    });
     expect(deps.calls).toHaveLength(0);
   });
 });
@@ -251,72 +371,148 @@ describe("handleAnotate", () => {
 
   it("stops at the limit before Turnstile and the backend", async () => {
     const t = makeDeps(accepted, { limit: async () => ({ success: false }) });
-    expect(await handleAnotate(form(), t.deps)).toBe("/anotate?error=limite");
+    expect(await submit(post(form()), t.deps)).toBe("/anotate?error=limite");
     expect(t.limits).toEqual(["anotate:203.0.113.7"]);
     expect(t.siteverify).toHaveLength(0);
     expect(t.backend).toHaveLength(0);
-    expect(t.logs.map((l) => l.event)).toEqual(["anotate.rate_limited"]);
+    expect(t.logs).toEqual([{ level: "info", event: "anotate.rate_limited" }]);
+  });
+
+  it("checks the limit before reading the body", async () => {
+    const t = makeDeps(accepted, { limit: async () => ({ success: false }) });
+    const request = post(form());
+    expect(await submit(request, t.deps)).toBe("/anotate?error=limite");
+    expect(request.bodyUsed).toBe(false);
   });
 
   it("keys the limit on unknown without an ip", async () => {
     const t = makeDeps(accepted);
-    await handleAnotate(form(), { ...t.deps, ip: null });
+    await submit(post(form()), { ...t.deps, ip: null });
     expect(t.limits).toEqual(["anotate:unknown"]);
   });
 
-  it("lets the request through when the limiter throws", async () => {
+  it("keys the limit on the /64 of an IPv6 address", async () => {
+    const t = makeDeps(accepted);
+    await submit(post(form()), { ...t.deps, ip: "2001:db8:1:2::abcd" });
+    expect(t.limits).toEqual(["anotate:2001:db8:1:2::/64"]);
+  });
+
+  it("lets the request through when the limiter throws, logging an error", async () => {
     const t = makeDeps(accepted, {
       limit: async () => Promise.reject(new Error("boom")),
     });
-    expect(await handleAnotate(form(), t.deps)).toBe("/anotate/listo");
-    expect(t.logs.map((l) => l.event)).toContain("anotate.limiter_error");
+    expect(await submit(post(form()), t.deps)).toBe("/anotate/listo");
+    expect(t.logs).toContainEqual({
+      level: "error",
+      event: "anotate.limiter_error",
+    });
   });
 
-  it("stops when Turnstile fails, before the backend", async () => {
-    const t = makeDeps(accepted, {
-      turnstile: async () => json({ success: false }),
-    });
-    expect(await handleAnotate(form(), t.deps)).toBe(
-      "/anotate?error=turnstile",
-    );
+  it(`answers 413 to a body over ${MAX_BODY_BYTES} bytes without reading it`, async () => {
+    const t = makeDeps(accepted);
+    const request = post(form({ referido: "x".repeat(MAX_BODY_BYTES) }));
+    expect(await submit(request, t.deps)).toBe(413);
+    expect(request.bodyUsed).toBe(false);
+    expect(t.siteverify).toHaveLength(0);
     expect(t.backend).toHaveLength(0);
-    expect(t.logs.map((l) => l.event)).toEqual(["anotate.turnstile_failed"]);
+  });
+
+  it("answers 411 to a body without Content-Length", async () => {
+    const t = makeDeps(accepted);
+    const request = post(form());
+    request.headers.delete("Content-Length");
+    expect(await submit(request, t.deps)).toBe(411);
+    expect(request.bodyUsed).toBe(false);
+  });
+
+  it("sends a body that is not a form back to the form", async () => {
+    const t = makeDeps(accepted);
+    const request = new Request("https://club-vanta.com/api/anotate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": "2" },
+      body: "{}",
+    });
+    expect(await submit(request, t.deps)).toBe("/anotate?error=alter");
+    expect(t.backend).toHaveLength(0);
+  });
+
+  it("stops when Turnstile fails, before the backend, logging the reason", async () => {
+    const t = makeDeps(accepted, {
+      turnstile: async () =>
+        json({ success: false, "error-codes": ["invalid-input-response"] }),
+    });
+    expect(await submit(post(form()), t.deps)).toBe("/anotate?error=turnstile");
+    expect(t.backend).toHaveLength(0);
+    expect(t.logs).toEqual([
+      {
+        level: "info",
+        event: "anotate.turnstile_failed",
+        data: { reason: "invalid-input-response" },
+      },
+    ]);
   });
 
   it("checks Turnstile with the widget field", async () => {
     const t = makeDeps(accepted);
-    await handleAnotate(form({ "cf-turnstile-response": null }), t.deps);
+    await submit(post(form({ "cf-turnstile-response": null })), t.deps);
     expect(t.siteverify).toHaveLength(0);
   });
 
+  it.each([
+    ["absent", undefined],
+    ["empty", ""],
+  ])(
+    "with the Turnstile secret %s, ends in the error page without siteverify",
+    async (_, secret) => {
+      const t = makeDeps(accepted, { secret });
+      expect(await submit(post(form()), t.deps)).toBe("/anotate/error");
+      expect(t.siteverify).toHaveLength(0);
+      expect(t.backend).toHaveLength(0);
+      expect(t.logs).toEqual([
+        { level: "error", event: "anotate.no_turnstile_secret" },
+      ]);
+    },
+  );
+
   it("stops on a bad field after Turnstile, before the backend", async () => {
     const t = makeDeps(accepted);
-    expect(await handleAnotate(form({ alias: "" }), t.deps)).toBe(
+    expect(await submit(post(form({ alias: "" })), t.deps)).toBe(
       "/anotate?error=alias",
     );
     expect(t.siteverify).toHaveLength(1);
     expect(t.backend).toHaveLength(0);
     expect(t.logs).toEqual([
-      { event: "anotate.invalid_field", data: { field: "alias" } },
+      {
+        level: "info",
+        event: "anotate.invalid_field",
+        data: { field: "alias" },
+      },
     ]);
   });
 
-  it("without a token, ends in the error page and never calls the backend", async () => {
+  it("without a token in production, logs an error and never calls the backend", async () => {
     const t = makeDeps(accepted, { apiToken: undefined });
-    expect(await handleAnotate(form(), t.deps)).toBe("/anotate/error");
+    expect(await submit(post(form()), t.deps)).toBe("/anotate/error");
     expect(t.backend).toHaveLength(0);
-    expect(t.logs.map((l) => l.event)).toEqual(["anotate.no_token"]);
+    expect(t.logs).toEqual([{ level: "error", event: "anotate.no_token" }]);
+  });
+
+  it("without a token in a Preview, logs it as expected", async () => {
+    const t = makeDeps(accepted, { apiToken: undefined, preview: true });
+    expect(await submit(post(form()), t.deps)).toBe("/anotate/error");
+    expect(t.backend).toHaveLength(0);
+    expect(t.logs).toEqual([{ level: "info", event: "anotate.no_token" }]);
   });
 
   it("an empty token counts as no token", async () => {
     const t = makeDeps(accepted, { apiToken: "" });
-    expect(await handleAnotate(form(), t.deps)).toBe("/anotate/error");
+    expect(await submit(post(form()), t.deps)).toBe("/anotate/error");
     expect(t.backend).toHaveLength(0);
   });
 
   it("on 202, posts the body to the backend with the token", async () => {
     const t = makeDeps(accepted);
-    expect(await handleAnotate(form(), t.deps)).toBe("/anotate/listo");
+    expect(await submit(post(form()), t.deps)).toBe("/anotate/listo");
     expect(t.backend).toHaveLength(1);
     const { url, init } = t.backend[0];
     expect(url).toBe(`${API}/integrations/registrations`);
@@ -332,21 +528,24 @@ describe("handleAnotate", () => {
     expectNoPrivateData(t.logs);
   });
 
-  it.each<[string, Respond, string]>([
+  it.each<[string, Respond, string, LogLevel]>([
     [
       "409 registration_closed",
       async () => json({ detail: "registration_closed" }, 409),
       "/anotate/cerrado",
+      "info",
     ],
     [
       "another 409",
       async () => json({ detail: "otra_cosa" }, 409),
       "/anotate/error",
+      "info",
     ],
     [
       "422 invalid_phone",
       async () => json({ detail: "invalid_phone" }, 422),
       "/anotate?error=telefono",
+      "info",
     ],
     [
       "422 from FastAPI validation",
@@ -356,53 +555,72 @@ describe("handleAnotate", () => {
           422,
         ),
       "/anotate/error",
+      "info",
     ],
     [
       "401",
       async () => json({ detail: "unauthorized" }, 401),
       "/anotate/error",
+      "error",
     ],
-    ["403", async () => json({ detail: "forbidden" }, 403), "/anotate/error"],
+    [
+      "403",
+      async () => json({ detail: "forbidden" }, 403),
+      "/anotate/error",
+      "error",
+    ],
     [
       "500",
       async () => new Response("oops", { status: 500 }),
       "/anotate/error",
+      "error",
+    ],
+    [
+      "503",
+      async () => new Response("oops", { status: 503 }),
+      "/anotate/error",
+      "error",
     ],
     [
       "409 without JSON",
       async () => new Response("nope", { status: 409 }),
       "/anotate/error",
+      "info",
     ],
     [
       "a fetch that throws",
       async () => Promise.reject(new TypeError("net")),
       "/anotate/error",
+      "error",
     ],
-    ["a timeout", hang, "/anotate/error"],
-  ])("maps %s", async (_, backend, target) => {
+    ["a timeout", hang, "/anotate/error", "error"],
+  ])("maps %s", async (_, backend, target, level) => {
     const t = makeDeps(backend);
-    expect(await handleAnotate(form(), t.deps)).toBe(target);
+    expect(await submit(post(form()), t.deps)).toBe(target);
+    expect(t.logs.map((l) => l.level)).toEqual([level]);
     expectNoPrivateData(t.logs);
   });
 
   it("logs the status and the masked phone on a backend error", async () => {
     const t = makeDeps(async () => new Response("oops", { status: 500 }));
-    await handleAnotate(form(), t.deps);
+    await submit(post(form()), t.deps);
     expect(t.logs).toEqual([
       {
+        level: "error",
         event: "anotate.backend_status",
-        data: { status: 500, phone: "+54111***5678" },
+        data: { status: 500, phone: "+54******5678" },
       },
     ]);
   });
 
   it("logs the masked phone when the backend is unreachable", async () => {
     const t = makeDeps(async () => Promise.reject(new TypeError("net")));
-    await handleAnotate(form(), t.deps);
+    await submit(post(form()), t.deps);
     expect(t.logs).toEqual([
       {
+        level: "error",
         event: "anotate.backend_unreachable",
-        data: { phone: "+54111***5678" },
+        data: { phone: "+54******5678" },
       },
     ]);
   });
