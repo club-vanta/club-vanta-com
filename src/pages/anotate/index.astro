@@ -540,6 +540,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
     min-width: 0;
   }
 
+  .handle:has(input[aria-invalid="true"]) .at {
+    border-bottom-color: var(--red);
+  }
+
   .phone {
     display: grid;
     grid-template-columns: 7ch minmax(0, 1fr);
