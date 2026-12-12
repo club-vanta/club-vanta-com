@@ -1,0 +1,17 @@
+---
+import { env } from "cloudflare:workers";
+import AnotateResult from "../../components/AnotateResult.astro";
+
+// Previews have no API token and never send requests (spec, section 7).
+const preview = !env.ALTERS_API_TOKEN;
+// COPY PROVISORIO
+const band = preview
+  ? "Esta vista previa no envía pedidos."
+  : "No pudimos recibir tu pedido, probá más tarde.";
+---
+
+{/* COPY PROVISORIO */}
+<AnotateResult title="No llegó · Club Vanta" heading="No llegó" band={band}>
+  {/* COPY PROVISORIO */}
+  <a href="/anotate">Volver al pedido</a>
+</AnotateResult>

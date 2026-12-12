@@ -8,19 +8,37 @@ export async function setScenario(request: APIRequestContext, name: string) {
   expect(response.ok()).toBe(true);
 }
 
-/** Collects console errors and uncaught exceptions from the page. */
+/** Where the Turnstile script and iframe come from (Cloudflare's code). */
+const TURNSTILE_ORIGIN = "challenges.cloudflare.com";
+
+/**
+ * Collects console errors and uncaught exceptions from the page. Console
+ * messages from the Turnstile widget are left out: Cloudflare's script logs
+ * its own errors, which the site does not control.
+ */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    if (m.type() !== "error") return;
+    if (
+      m.location().url.includes(TURNSTILE_ORIGIN) ||
+      m.text().includes(TURNSTILE_ORIGIN)
+    )
+      return;
+    errors.push(m.text());
   });
   page.on("pageerror", (e) => errors.push(e.message));
   return errors;
 }
 
-/** Fails on axe violations with impact `serious` or `critical`. */
-export async function expectNoSeriousA11y(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
+/**
+ * Fails on axe violations with impact `serious` or `critical`. `exclude`
+ * skips third-party markup the site cannot fix (the Turnstile iframe).
+ */
+export async function expectNoSeriousA11y(page: Page, exclude: string[] = []) {
+  const builder = new AxeBuilder({ page });
+  for (const selector of exclude) builder.exclude(selector);
+  const { violations } = await builder.analyze();
   const serious = violations.filter(
     (v) => v.impact === "serious" || v.impact === "critical",
   );
