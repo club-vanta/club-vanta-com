@@ -89,6 +89,15 @@ test.describe("/reglas", () => {
     );
   });
 
+  test("la regla del perfil en mazmo linkea a /anotate", async ({ page }) => {
+    await page.goto("/reglas");
+    await expect(
+      page
+        .locator("main li")
+        .getByRole("link", { name: "club-vanta.com/anotate" }),
+    ).toHaveAttribute("href", "/anotate");
+  });
+
   test("la penalidad de 2 anotaciones en falso está destacada", async ({
     page,
   }) => {
