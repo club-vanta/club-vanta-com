@@ -222,7 +222,7 @@ test.describe("/anotate: el envío", () => {
     );
     const errors = collectErrors(page);
     await page.goto("/anotate");
-    await page.getByLabel(/alias/i).fill("Luna");
+    await page.getByLabel("¿Cómo querés que te llamemos?").fill("Luna");
     await page.getByLabel(/teléfono/i).fill("11 1234-5678");
     await page.getByLabel(/reglas/i).check();
     await page.getByLabel(/18/).check();

@@ -4,9 +4,11 @@ import { formatNextDate, type PublicAlter } from "../lib/alters";
 
 interface Props {
   next: PublicAlter | null;
+  /** Whether /anotate takes requests now: adds the way in without mazmo. */
+  anotate?: boolean;
 }
 
-const { next } = Astro.props;
+const { next, anotate = false } = Astro.props;
 const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
 ---
 
@@ -27,6 +29,11 @@ const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
         <a class="btn" href={next.mazmo_url}>
           Anotarme en mazmo
         </a>
+        {anotate && (
+          <a class="alt" href="/anotate">
+            ¿No tenés mazmo? Pedí tu lugar acá <span aria-hidden="true">→</span>
+          </a>
+        )}
       </>
     ) : (
       <>
@@ -103,6 +110,18 @@ const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
     text-decoration: none;
   }
 
+  .alt {
+    display: block;
+    width: fit-content;
+    margin-top: var(--space-16);
+    color: var(--paper);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--red);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
   @media (max-width: 899.98px) {
     /* One column: text, mask, then the button at full width. */
     .next {
@@ -154,6 +173,12 @@ const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
       order: 1;
       display: block;
       padding: 15px 18px;
+      text-align: center;
+    }
+
+    .alt {
+      order: 2;
+      width: auto;
       text-align: center;
     }
   }

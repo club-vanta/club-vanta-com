@@ -8,12 +8,13 @@ import Carnet from "../components/Carnet.astro";
 import Tape from "../components/Tape.astro";
 import PastAlters from "../components/PastAlters.astro";
 import Footer from "../components/Footer.astro";
-import { selectAlters, tapeNames } from "../lib/alters";
+import { selectAlters, selectOpenAlter, tapeNames } from "../lib/alters";
 import { loadAlters } from "../lib/load-alters";
 
 const now = new Date();
-const { alters } = await loadAlters(now);
+const { alters, source } = await loadAlters(now);
 const { next, past } = selectAlters(alters, now);
+const anotate = selectOpenAlter(alters, source) !== null;
 const covers = [
   ...new Set(
     [next, ...past].flatMap((a) => (a?.cover_url ? [a.cover_url] : [])),
@@ -29,7 +30,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 >
   <main>
     <Hero covers={covers} />
-    <NextAlter next={next} />
+    <NextAlter next={next} anotate={anotate} />
     <WhatIs />
     <Carnet />
     {past.length > 0 && (

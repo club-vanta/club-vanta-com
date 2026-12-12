@@ -7,6 +7,7 @@ const TELEGRAM = "https://t.me/+0H-a1v8KRDYzMDMx";
 const REMOVED_TEXT = "Hacemos un alter";
 
 const isMobile = (name: string) => name === "mobile";
+const ANOTATE_LINK = "¿No tenés mazmo? Pedí tu lugar acá";
 
 async function expectNoDate(page: Page, project: string) {
   const next = page.locator("#proximo");
@@ -18,6 +19,7 @@ async function expectNoDate(page: Page, project: string) {
   await expect(
     next.getByRole("link", { name: "Anotarme en mazmo" }),
   ).toHaveCount(0);
+  await expect(next.getByRole("link", { name: ANOTATE_LINK })).toHaveCount(0);
   const telegram = next.getByRole("link", {
     name: "Enterate primero en Telegram",
   });
@@ -52,6 +54,9 @@ test.describe("próximo alter", () => {
       const signup = next.getByRole("link", { name: "Anotarme en mazmo" });
       await expect(signup).toBeVisible();
       await expect(signup).toHaveAttribute("href", NEXT.mazmo_url);
+      const anotate = next.getByRole("link", { name: ANOTATE_LINK });
+      await expect(anotate).toBeVisible();
+      await expect(anotate).toHaveAttribute("href", "/anotate");
     });
 
     test("barra fija en mobile", async ({ page }, testInfo) => {
@@ -89,6 +94,19 @@ test.describe("próximo alter", () => {
       await page.goto("/");
       await expectNoSeriousA11y(page);
     });
+  });
+
+  test("next-closed: sin pedidos abiertos, solo mazmo", async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, "next-closed");
+    await page.goto("/");
+    const next = page.locator("#proximo");
+    await expect(
+      next.getByRole("link", { name: "Anotarme en mazmo" }),
+    ).toBeVisible();
+    await expect(next.getByRole("link", { name: ANOTATE_LINK })).toHaveCount(0);
   });
 
   test.describe("no-next", () => {
