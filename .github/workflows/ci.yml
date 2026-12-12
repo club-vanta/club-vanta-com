@@ -39,8 +39,7 @@ jobs:
       # bindings by itself (sessions KV, Images), so only ASSETS, the rate
       # limiter of /anotate and the declared vars may appear. The dry run
       # prints the values of the vars, so it also catches a Turnstile test
-      # key, or the placeholder sitekey that waits for `tofu output`, left
-      # in the production config: merging to main deploys it.
+      # key left in the production config.
       - name: Check Worker bindings
         run: |
           npx wrangler deploy --dry-run 2>&1 | tee dry-run.txt
@@ -54,14 +53,20 @@ jobs:
             echo "Turnstile test key in the production config" >&2
             exit 1
           fi
+
+      - name: Unit tests
+        run: npm run test:run
+
+      # Merging to main deploys, so the placeholder sitekey that waits for
+      # `tofu output` must not reach production. Last, so a placeholder
+      # still lets every other check run.
+      - name: Check the production Turnstile sitekey
+        run: |
           sitekey=$(sed -nE 's/^env\.TURNSTILE_SITE_KEY \("([^"]*)"\).*/\1/p' dry-run.txt)
           if [ -z "$sitekey" ] || echo "$sitekey" | grep -qE '^pending-'; then
             echo "TURNSTILE_SITE_KEY is missing or a placeholder: run the runbook in infra/README.md" >&2
             exit 1
           fi
-
-      - name: Unit tests
-        run: npm run test:run
 
   e2e:
     name: E2E tests (Playwright against astro preview and a fake backend)
