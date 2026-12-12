@@ -96,12 +96,12 @@ function buildPhone(
  * rules. A space inside is not removed: it makes the value invalid.
  */
 export function normalizeTelegram(raw: string): string | null {
-  const username = raw
-    .trim()
-    .replace(TELEGRAM_LINK, "")
-    .replace(/^@/, "")
-    .toLowerCase();
-  return TELEGRAM_USERNAME.test(username) ? username : null;
+  const username = raw.trim().replace(TELEGRAM_LINK, "").replace(/^@/, "");
+  // Checked before lowercasing, like the backend: the Kelvin sign
+  // lowercases to an ASCII k.
+  if (!/^[\x00-\x7f]*$/.test(username)) return null;
+  const lower = username.toLowerCase();
+  return TELEGRAM_USERNAME.test(lower) ? lower : null;
 }
 
 /**

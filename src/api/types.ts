@@ -589,7 +589,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a guest's displayname, Instagram handle and/or phone
+         * Edit a guest's displayname, phone, Instagram and Telegram handles
          * @description Edit a guest's displayname, instagram_username, phone and/or telegram_username.
          *
          *     A key omitted from the request body is left untouched. A key sent
@@ -741,8 +741,8 @@ export interface paths {
          * @description Move everything of absorb_id to keep_id and delete absorb_id, in one commit.
          *
          *     For the person who came through the website and then got a second
-         *     guest from the Mazmo sync. keep takes absorb's Mazmo account, phone and
-         *     Instagram when it has none (its displayname stays), and every RSVP,
+         *     guest from the Mazmo sync. keep takes absorb's Mazmo account, phone,
+         *     Instagram and Telegram when it has none (its displayname stays), and every RSVP,
          *     ban, displayname history row and event of absorb (see
          *     app.services.guest_merge for how shared meetups and two bans combine).
          *
@@ -750,7 +750,8 @@ export interface paths {
          *     org. 409 {"code": "merge_conflict", "field": ...} if both guests have
          *     a different Mazmo account or phone; 422 if both ids are the same; 404
          *     if either guest is not of this org. Writes EventLog(GUESTS_MERGED) on
-         *     keep with what was combined.
+         *     keep with what was combined, and absorb's Telegram handle when keep
+         *     kept a different one (redacted for staff, like a Telegram change).
          */
         post: operations["merge_guest_organizations__org_id__guests__keep_id__merge_post"];
         delete?: never;
@@ -1753,6 +1754,11 @@ export interface paths {
          * Approve a registration request: the person goes on the list
          * @description Approve a pending request, under the org lock: the guest with that
          *     phone (created from the alias if none) gets a WEB RSVP to the meetup.
+         *     The guest takes the request's Telegram handle; replacing a different
+         *     one writes EventLog(GUEST_TELEGRAM_CHANGED) with the previous handle.
+         *     Velvet asks before replacing, but the server does not check what the
+         *     admin saw: an edit between loading and approving is replaced too, and
+         *     stays in the audit log.
          *
          *     409 "already_decided" if another admin decided it first,
          *     "meetup_finalized" after the night, "guest_banned" if the phone's

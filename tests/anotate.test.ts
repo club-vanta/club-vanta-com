@@ -208,6 +208,7 @@ describe("normalizeTelegram", () => {
     "luna tg",
     "luna-tg",
     "lúna_tg",
+    "\u212aaaaa",
     "luna.tg",
     "t.me/",
     "@@luna_tg",
