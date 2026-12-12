@@ -1,0 +1,761 @@
+---
+import { env } from "cloudflare:workers";
+import Inner from "../../layouts/Inner.astro";
+import { formatNextDate, selectOpenAlter } from "../../lib/alters";
+import type { AnotateError } from "../../lib/anotate";
+import { loadAlters } from "../../lib/load-alters";
+
+const MAZMO = "https://mazmo.net/@ClubVanta";
+
+// COPY PROVISORIO
+const TITLE = "Anotate sin mazmo · Club Vanta";
+// COPY PROVISORIO
+const DESCRIPTION =
+  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: el staff revisa cada pedido y, si va, te escribe por WhatsApp.";
+
+// COPY PROVISORIO
+const MESSAGES: Record<AnotateError, string> = {
+  alias: "Poné un alias de hasta 64 letras.",
+  telefono: "Revisá el número: tiene que tener código de área.",
+  codigo: "Revisá el código de país: un + y hasta 4 números, como +54.",
+  reglas: "Para venir tenés que leer y aceptar las reglas.",
+  mayor: "Los alters son solo para mayores de 18.",
+  referido: "Acortalo un poco: hasta 200 letras.",
+  alter: "Algo falló con la fecha. Recargá la página.",
+  turnstile: "No pudimos verificar que no sos un bot. Probá de nuevo.",
+  limite: "Mandaste varios pedidos seguidos. Esperá un minuto.",
+};
+
+/**
+ * The element the summary links to, when the error has one. Turnstile's
+ * widget is not focusable, so its error links to the send button.
+ */
+const TARGETS: Partial<Record<AnotateError, string>> = {
+  alias: "alias",
+  telefono: "telefono",
+  codigo: "codigo",
+  reglas: "reglas",
+  mayor: "mayor",
+  referido: "referido",
+  turnstile: "enviar",
+};
+
+// COPY PROVISORIO
+const STEPS = [
+  "Mandás tu alias y tu WhatsApp.",
+  "El staff revisa cada pedido.",
+  "Si va, te escribimos por WhatsApp.",
+];
+
+const param = Astro.url.searchParams.get("error");
+const error =
+  param !== null && Object.hasOwn(MESSAGES, param)
+    ? (param as AnotateError)
+    : null;
+
+/** aria attributes of a field: invalid and described by its message. */
+function errorProps(name: AnotateError, hint?: string) {
+  const ids = [hint, error === name ? `${name}-error` : undefined].filter(
+    (id) => id !== undefined,
+  );
+  return {
+    "aria-invalid": error === name ? ("true" as const) : undefined,
+    "aria-describedby": ids.length > 0 ? ids.join(" ") : undefined,
+  };
+}
+
+const { alters, source } = await loadAlters(new Date());
+const open = selectOpenAlter(alters, source);
+
+Astro.response.headers.set("Cache-Control", "public, max-age=60");
+---
+
+<Inner title={TITLE} description={DESCRIPTION} wide>
+  {/* COPY PROVISORIO */}
+  <div class="head">
+    <h1 class="cond">
+      Pedí tu <em>lugar</em>
+    </h1>
+  </div>
+  {/* COPY PROVISORIO */}
+  <p class="band cond">
+    ¿Tenés mazmo?{" "}
+    {open ? (
+      <a href={open.mazmo_url}>Anotate en el post del alter.</a>
+    ) : (
+      <a href={MAZMO}>Las fechas salen en @ClubVanta.</a>
+    )}
+  </p>
+
+  {open ? (
+    <div class="layout">
+      {/* COPY PROVISORIO: aria-label and the flyer's alt text. */}
+      <section class="alter" data-testid="anotate-alter" aria-label="Alter">
+        <div class="cover">
+          <span class="blank cond" aria-hidden="true">
+            {open.short_name}
+          </span>
+          {open.cover_url && (
+            <img
+              src={open.cover_url}
+              alt={`Flyer de ${open.short_name}`}
+              referrerpolicy="no-referrer"
+              decoding="async"
+            />
+          )}
+        </div>
+        <div class="what">
+          {/* COPY PROVISORIO */}
+          <p class="kicker cond">Fecha abierta</p>
+          <h2 class="cond">{open.short_name}</h2>
+          <p class="when gothic">{formatNextDate(open.date)}</p>
+        </div>
+      </section>
+
+      <div class="side">
+        {/* COPY PROVISORIO */}
+        <p class="intro">
+          Si no tenés perfil en mazmo, pedí tu lugar acá. El staff revisa cada
+          pedido y, si va, te escribe por WhatsApp.
+        </p>
+
+        {/* Focused on load, so a screen reader starts at the error after
+            the redirect, with or without JavaScript. The rule warns about
+            autofocus moving people around; here it is the point. */}
+        {/* eslint-disable astro/jsx-a11y/no-autofocus */}
+        {error && (
+          <div
+            class="summary"
+            role="alert"
+            tabindex="-1"
+            autofocus
+            data-testid="anotate-error"
+          >
+            {/* COPY PROVISORIO */}
+            <p class="cond">No pudimos mandar el pedido</p>
+            {TARGETS[error] ? (
+              <a href={`#${TARGETS[error]}`}>{MESSAGES[error]}</a>
+            ) : (
+              <span>{MESSAGES[error]}</span>
+            )}
+          </div>
+        )}
+        {/* eslint-enable astro/jsx-a11y/no-autofocus */}
+
+        <form
+          class="form"
+          method="post"
+          action="/api/anotate"
+          data-testid="anotate-form"
+        >
+          <input type="hidden" name="meetup_id" value={open.id} />
+
+          <div class="field">
+            {/* COPY PROVISORIO */}
+            <label for="alias">Alias</label>
+            <input
+              id="alias"
+              name="alias"
+              type="text"
+              autocomplete="nickname"
+              maxlength="64"
+              required
+              {...errorProps("alias")}
+            />
+            {error === "alias" && (
+              <p class="err" id="alias-error">
+                {MESSAGES.alias}
+              </p>
+            )}
+          </div>
+
+          <div class="phone">
+            <div class="field code">
+              {/* COPY PROVISORIO */}
+              <label for="codigo">Código</label>
+              <input
+                id="codigo"
+                name="codigo"
+                type="text"
+                value="+54"
+                inputmode="tel"
+                autocomplete="tel-country-code"
+                maxlength="5"
+                {...errorProps("codigo")}
+              />
+            </div>
+            <div class="field">
+              {/* COPY PROVISORIO */}
+              <label for="telefono">Teléfono de WhatsApp</label>
+              <input
+                id="telefono"
+                name="telefono"
+                type="text"
+                inputmode="tel"
+                autocomplete="tel-national"
+                maxlength="20"
+                required
+                {...errorProps("telefono", "telefono-hint")}
+              />
+            </div>
+            {/* COPY PROVISORIO */}
+            <p class="hint" id="telefono-hint">
+              Con código de área, por ejemplo 11 1234 5678.
+            </p>
+            {error === "telefono" && (
+              <p class="err" id="telefono-error">
+                {MESSAGES.telefono}
+              </p>
+            )}
+            {error === "codigo" && (
+              <p class="err" id="codigo-error">
+                {MESSAGES.codigo}
+              </p>
+            )}
+          </div>
+
+          <div class="field">
+            {/* COPY PROVISORIO */}
+            <label for="referido">
+              ¿Quién te recomendó el club? <span>(opcional)</span>
+            </label>
+            <input
+              id="referido"
+              name="referido"
+              type="text"
+              maxlength="200"
+              {...errorProps("referido")}
+            />
+            {error === "referido" && (
+              <p class="err" id="referido-error">
+                {MESSAGES.referido}
+              </p>
+            )}
+          </div>
+
+          <div class="checks">
+            <div class="check">
+              <input
+                id="reglas"
+                name="reglas"
+                type="checkbox"
+                required
+                {...errorProps("reglas")}
+              />
+              {/* COPY PROVISORIO */}
+              <label for="reglas">
+                Leí y acepto las <a href="/reglas">reglas</a>
+              </label>
+              {error === "reglas" && (
+                <p class="err" id="reglas-error">
+                  {MESSAGES.reglas}
+                </p>
+              )}
+            </div>
+            <div class="check">
+              <input
+                id="mayor"
+                name="mayor"
+                type="checkbox"
+                required
+                {...errorProps("mayor")}
+              />
+              {/* COPY PROVISORIO */}
+              <label for="mayor">Soy mayor de 18</label>
+              {error === "mayor" && (
+                <p class="err" id="mayor-error">
+                  {MESSAGES.mayor}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div
+            class="cf-turnstile"
+            id="turnstile"
+            data-sitekey={env.TURNSTILE_SITE_KEY}
+            data-theme="dark"
+            data-language="es"
+          />
+          <noscript>
+            {/* COPY PROVISORIO */}
+            <p class="hint">
+              La verificación anti bots necesita JavaScript: activalo para
+              mandar el pedido.
+            </p>
+          </noscript>
+
+          {/* COPY PROVISORIO */}
+          <button class="send cond" type="submit" id="enviar">
+            Pedir mi lugar
+          </button>
+        </form>
+      </div>
+
+      {/* COPY PROVISORIO */}
+      <ol class="steps" aria-label="Cómo sigue">
+        {STEPS.map((step) => (
+          <li>{step}</li>
+        ))}
+      </ol>
+    </div>
+  ) : (
+    <div class="closed" data-testid="anotate-closed">
+      {/* COPY PROVISORIO */}
+      <h2>Ahora no hay ninguna fecha abierta para pedir lugar.</h2>
+      <p>Cuando salga la próxima, la publicamos en mazmo.</p>
+      <a class="btn" href={MAZMO}>
+        Ver @ClubVanta en mazmo
+      </a>
+    </div>
+  )}
+</Inner>
+
+{open && (
+  <script
+    is:inline
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async
+    defer
+  />
+)}
+
+<style>
+  .head {
+    margin: 30px 0 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 130px;
+    line-height: 0.8;
+  }
+
+  h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--red);
+  }
+
+  .band {
+    margin: 30px 0 50px;
+    background: var(--red);
+    color: var(--ink);
+    padding: 18px 24px;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .band a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+
+  .band a:focus-visible {
+    outline-color: var(--ink);
+  }
+
+  /* Phone first: the alter, the form, then how it goes on. */
+  .layout {
+    display: grid;
+    gap: var(--space-48);
+  }
+
+  .alter {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-32);
+    align-items: end;
+  }
+
+  .cover {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--ink-2);
+  }
+
+  .cover img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+  }
+
+  /* Same as /alters: the name sits behind the cover and shows when there is
+     none or it fails to load. */
+  .blank {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: var(--space-12);
+    border: 1px solid var(--line);
+    color: var(--mute);
+    font-size: 30px;
+    line-height: 0.9;
+    overflow-wrap: break-word;
+  }
+
+  .kicker {
+    display: inline-block;
+    margin: 0 0 var(--space-12);
+    padding: 6px 10px;
+    background: var(--red);
+    color: var(--ink);
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .alter h2 {
+    margin: 0;
+    font-size: 64px;
+    line-height: 0.88;
+    overflow-wrap: break-word;
+  }
+
+  .when {
+    margin: var(--space-12) 0 0;
+    font-size: 44px;
+    line-height: 1;
+  }
+
+  .side {
+    max-width: 62ch;
+  }
+
+  .intro {
+    margin: 0 0 var(--space-32);
+    font-size: var(--text-intro);
+    line-height: 1.4;
+  }
+
+  .summary {
+    margin: 0 0 var(--space-32);
+    padding: var(--space-16) var(--space-24);
+    border-left: 4px solid var(--red);
+    background: var(--ink-3);
+    font-size: var(--text-body);
+    line-height: 1.45;
+  }
+
+  .summary p {
+    margin: 0 0 var(--space-8);
+    color: var(--red);
+    font-size: 26px;
+    line-height: 1;
+  }
+
+  .summary a {
+    color: var(--paper);
+    text-underline-offset: 3px;
+  }
+
+  .form {
+    display: grid;
+    gap: var(--space-24);
+    border-top: 2px solid var(--paper);
+    padding-top: var(--space-32);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-8);
+    min-width: 0;
+  }
+
+  label {
+    font-size: var(--text-small);
+    font-weight: 700;
+  }
+
+  label span {
+    color: var(--mute);
+    font-weight: 400;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-bottom: 2px solid var(--mute);
+    border-radius: 0;
+    background: var(--ink-2);
+    color: var(--paper);
+    font: inherit;
+    font-size: var(--text-body);
+  }
+
+  input[type="text"]:focus {
+    outline: 2px solid var(--red);
+    outline-offset: 0;
+  }
+
+  input[aria-invalid="true"] {
+    border-bottom-color: var(--red);
+  }
+
+  .phone {
+    display: grid;
+    grid-template-columns: 7ch minmax(0, 1fr);
+    column-gap: var(--space-12);
+    row-gap: var(--space-8);
+  }
+
+  .phone .hint,
+  .phone .err {
+    grid-column: 1 / -1;
+  }
+
+  .hint,
+  .err {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: 1.4;
+  }
+
+  .hint {
+    color: var(--mute);
+  }
+
+  .err {
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .checks {
+    display: grid;
+    gap: var(--space-16);
+  }
+
+  .check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-12);
+    align-items: center;
+  }
+
+  .check input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--red);
+  }
+
+  .check label {
+    font-size: var(--text-body);
+    font-weight: 400;
+  }
+
+  .check label a {
+    color: var(--paper);
+    text-underline-offset: 3px;
+  }
+
+  .check .err {
+    grid-column: 2;
+  }
+
+  .cf-turnstile {
+    min-height: 65px;
+  }
+
+  .send {
+    justify-self: start;
+    padding: 14px 28px;
+    border: 0;
+    border-radius: 0;
+    background: var(--red);
+    color: var(--ink);
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.2s var(--ease-out);
+  }
+
+  .send:active {
+    transform: translateY(2px);
+  }
+
+  .send:focus-visible {
+    outline: 3px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  /* How it goes on, as a ledger like /reglas: numbered, red numbers. */
+  .steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+    border-top: 2px solid var(--paper);
+  }
+
+  .steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-lead);
+    line-height: 1.35;
+    color: var(--paper-soft);
+  }
+
+  .steps li::before {
+    content: counter(step, decimal-leading-zero);
+    font-family: var(--font-gothic);
+    font-size: 38px;
+    line-height: 0.9;
+    color: var(--red);
+  }
+
+  /* Without an open date: like the home without a date, short and with the
+     way to mazmo. */
+  .closed {
+    max-width: 52ch;
+    padding-top: var(--space-32);
+    border-top: 2px solid var(--paper);
+  }
+
+  .closed h2 {
+    margin: 0;
+    font-size: var(--text-intro);
+    line-height: 1.25;
+  }
+
+  .closed p {
+    margin: var(--space-12) 0 0;
+    color: var(--paper-soft);
+    font-size: var(--text-body);
+    line-height: 1.5;
+  }
+
+  .btn {
+    display: inline-block;
+    margin-top: 22px;
+    padding: 14px 22px;
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  /* Wide screens: the flyer in its own column next to the form; from 1800
+     px the steps get a third column, so the screen is not half empty. */
+  @media (min-width: 1400px) {
+    h1 {
+      font-size: clamp(130px, 8vw, 200px);
+    }
+
+    .band {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+
+    .layout {
+      grid-template-columns: clamp(300px, 22vw, 520px) minmax(0, 1fr);
+      column-gap: var(--space-64);
+      align-items: start;
+    }
+
+    .alter {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-24);
+    }
+
+    .alter h2 {
+      font-size: clamp(64px, 4.4vw, 110px);
+    }
+
+    .steps {
+      grid-column: 2;
+      max-width: 62ch;
+    }
+  }
+
+  @media (min-width: 1800px) {
+    .layout {
+      grid-template-columns:
+        clamp(300px, 22vw, 520px) minmax(0, 62ch)
+        minmax(0, 1fr);
+    }
+
+    .steps {
+      grid-column: 3;
+      max-width: none;
+      align-self: start;
+    }
+
+    .steps li {
+      grid-template-columns: clamp(80px, 5vw, 120px) minmax(0, 1fr);
+      padding: var(--space-24) 0;
+    }
+
+    .steps li::before {
+      font-size: clamp(56px, 3.6vw, 92px);
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .head {
+      margin: var(--space-24) 0 var(--space-8);
+    }
+
+    h1 {
+      font-size: 74px;
+    }
+
+    .band {
+      margin: var(--space-24) 0 var(--space-32);
+      padding: var(--space-16);
+      font-size: 24px;
+      line-height: 1.05;
+    }
+
+    .layout {
+      gap: var(--space-32);
+    }
+
+    .alter {
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: var(--space-16);
+    }
+
+    .blank {
+      font-size: 20px;
+    }
+
+    .alter h2 {
+      font-size: 40px;
+    }
+
+    .when {
+      font-size: 26px;
+    }
+
+    .send {
+      justify-self: stretch;
+    }
+
+    .steps li {
+      grid-template-columns: 48px minmax(0, 1fr);
+    }
+
+    .steps li::before {
+      font-size: 32px;
+    }
+
+    .btn {
+      display: block;
+      text-align: center;
+    }
+  }
+</style>

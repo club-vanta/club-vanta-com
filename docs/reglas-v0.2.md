@@ -2,6 +2,8 @@
 
 Transcripción literal de `Reglas-vanta.pdf`, sin corregir. La página `/reglas` usa este texto con la ortografía corregida (ver `decisiones.md`). Las negritas son las del original.
 
+**Cambio del 2026-12-10.** La regla del perfil en mazmo ("No sé permitirá la participación...") cambió cuando salió `/anotate`. En `/reglas` dice ahora: "Para participar hay que tener perfil en mazmo.net, o pedir tu lugar en club-vanta.com/anotate y que el staff lo apruebe." La transcripción de abajo sigue siendo la del PDF.
+
 ---
 
 Leer este documento es obligatorio para ingresar al alter.

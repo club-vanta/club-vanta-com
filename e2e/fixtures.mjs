@@ -15,6 +15,7 @@ function at(now, days) {
 }
 
 export const NEXT = {
+  id: "00000000-0000-4000-8000-0000000000a0",
   short_name: "Discreet",
   title: "Alter San Telmo - D I S C R E E T",
   mazmo_url:
@@ -28,6 +29,7 @@ export const NEXT = {
 // Newest first, as the backend returns them.
 export const PAST = [
   {
+    id: "00000000-0000-4000-8000-000000000001",
     short_name: "Spring Break",
     title: "Alter Tan Selmo - Spring Break",
     mazmo_url:
@@ -36,6 +38,7 @@ export const PAST = [
     days: -60,
   },
   {
+    id: "00000000-0000-4000-8000-000000000002",
     short_name: "Nación BDSM",
     title: "Alter a la Vuelta: Nación BDSM",
     mazmo_url:
@@ -44,6 +47,7 @@ export const PAST = [
     days: -120,
   },
   {
+    id: "00000000-0000-4000-8000-000000000003",
     short_name: "Full Contact",
     title: "Alter a la Vuelta: Full Contact",
     mazmo_url:
@@ -52,6 +56,7 @@ export const PAST = [
     days: -150,
   },
   {
+    id: "00000000-0000-4000-8000-000000000004",
     short_name: "Secret Face",
     title: 'Alter Tan Selmo "Secret Face"',
     mazmo_url:
@@ -62,16 +67,19 @@ export const PAST = [
 ];
 
 function toAlter(
-  { short_name, title, mazmo_url, cover: name, excerpt, extra },
+  { id, short_name, title, mazmo_url, cover: name, excerpt, extra },
   date,
+  accepts_registrations = false,
 ) {
   return {
+    id,
     short_name,
     title,
     date,
     mazmo_url,
     cover_url: name ? cover(name) : null,
     excerpt: excerpt ?? null,
+    accepts_registrations,
     // Private fields the backend must never expose. The site has to drop
     // them; the privacy e2e test fails if any reaches the HTML.
     ...(extra ?? {}),
@@ -83,7 +91,11 @@ const past = (now) => PAST.map((a) => toAlter(a, at(now, a.days)));
 /** Body of `GET /public/alters` for each scenario, or null for no body. */
 export const SCENARIOS = {
   "with-next": (now) => ({
-    alters: [toAlter(NEXT, at(now, 10)), ...past(now)],
+    alters: [toAlter(NEXT, at(now, 10), true), ...past(now)],
+  }),
+  // The alter is in progress: registrations are already closed.
+  "next-closed": (now) => ({
+    alters: [toAlter(NEXT, at(now, 10), false), ...past(now)],
   }),
   "no-next": (now) => ({ alters: past(now) }),
   empty: () => ({ alters: [] }),
@@ -91,7 +103,9 @@ export const SCENARIOS = {
     alters: [toAlter(NEXT, at(now, -2)), ...past(now)],
   }),
   down: () => null,
-  slow: (now) => ({ alters: [toAlter(NEXT, at(now, 10)), ...past(now)] }),
+  slow: (now) => ({
+    alters: [toAlter(NEXT, at(now, 10), true), ...past(now)],
+  }),
   "no-covers": (now) => ({
     alters: PAST.map((a) => toAlter({ ...a, cover: null }, at(now, a.days))),
   }),
@@ -113,3 +127,12 @@ export const SCENARIOS = {
 export const BROKEN_PAST = 1;
 
 export const SLOW_MS = 5000;
+
+/** Modes of the fake `POST /integrations/registrations` (default first). */
+export const REGISTRATION_MODES = ["accept", "closed", "invalid-phone", "down"];
+
+/** Modes of the fake Turnstile siteverify (default first). */
+export const TURNSTILE_MODES = ["pass", "fail"];
+
+/** The API token of the e2e build (wrangler.jsonc, env.e2e). */
+export const E2E_API_TOKEN = "vnt_e2e_not_a_real_token";

@@ -5,6 +5,7 @@ import {
   formatNextDate,
   formatPastDate,
   selectAlters,
+  selectOpenAlter,
   tapeNames,
   type PublicAlter,
 } from "../src/lib/alters";
@@ -17,6 +18,8 @@ function alter(overrides: Partial<PublicAlter> = {}): PublicAlter {
     mazmo_url: "https://mazmo.net/evento/1",
     cover_url: null,
     excerpt: null,
+    id: "00000000-0000-4000-8000-000000000001",
+    accepts_registrations: false,
     ...overrides,
   };
 }
@@ -127,5 +130,34 @@ describe("archiveId", () => {
   it("is the local date", () => {
     expect(archiveId("2026-07-09T23:30:00Z")).toBe("alter-2026-07-09");
     expect(archiveId("2026-11-20T02:30:00Z")).toBe("alter-2026-11-19");
+  });
+});
+
+describe("selectOpenAlter", () => {
+  const open = alter({ short_name: "Open", accepts_registrations: true });
+  const closed = alter({ short_name: "Closed" });
+  it("returns the alter that accepts registrations", () => {
+    expect(selectOpenAlter([closed, open], "backend")).toBe(open);
+    expect(selectOpenAlter([closed, open], "fresh-cache")).toBe(open);
+  });
+  it("returns null when none accepts registrations", () => {
+    expect(selectOpenAlter([closed], "backend")).toBeNull();
+  });
+  it("returns null for an open alter without id", () => {
+    expect(
+      selectOpenAlter([alter({ ...open, id: null })], "backend"),
+    ).toBeNull();
+  });
+  it("returns null when the data is not fresh", () => {
+    expect(selectOpenAlter([open], "stale-cache")).toBeNull();
+    expect(selectOpenAlter([open], "none")).toBeNull();
+  });
+  it("with two open by mistake, picks the earliest date", () => {
+    const later = alter({
+      ...open,
+      short_name: "Later",
+      date: "2026-12-20T23:00:00Z",
+    });
+    expect(selectOpenAlter([later, open], "backend")).toBe(open);
   });
 });

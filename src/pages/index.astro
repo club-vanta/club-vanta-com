@@ -12,7 +12,7 @@ import { selectAlters, tapeNames } from "../lib/alters";
 import { loadAlters } from "../lib/load-alters";
 
 const now = new Date();
-const alters = await loadAlters(now);
+const { alters } = await loadAlters(now);
 const { next, past } = selectAlters(alters, now);
 const covers = [
   ...new Set(

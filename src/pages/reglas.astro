@@ -39,8 +39,9 @@ import RulesBlock from "../components/RulesBlock.astro";
       </li>
       <li>
         <span>
-          No se permitirá la participación de gente que no tenga un perfil en
-          mazmo.net.
+          Para participar hay que tener perfil en mazmo.net, o pedir tu lugar en
+          <a href="/anotate">club-vanta.com/anotate</a> y que el staff lo
+          apruebe.
         </span>
       </li>
       <li class="key">
@@ -243,6 +244,17 @@ import RulesBlock from "../components/RulesBlock.astro";
   .rules li.key {
     color: var(--paper);
     font-weight: 700;
+  }
+
+  .rules a {
+    color: var(--paper);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .rules a:focus-visible {
+    outline: 3px solid var(--paper);
+    outline-offset: 3px;
   }
 
   .rules li.key::before {

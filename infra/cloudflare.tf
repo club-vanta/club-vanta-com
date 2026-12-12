@@ -57,3 +57,15 @@ resource "cloudflare_zone_setting" "ssl" {
   setting_id = "ssl"
   value      = "flexible"
 }
+
+# Turnstile for the /anotate form. The sitekey is public and goes in
+# wrangler.jsonc; the secret is loaded as a Worker secret (see README). In
+# provider v5 the mode is spelled with a hyphen ("non-interactive"), region
+# cannot change after creation, and sitekey and secret are read only.
+resource "cloudflare_turnstile_widget" "anotate" {
+  account_id = var.cloudflare_account_id
+  name       = "club-vanta.com /anotate"
+  domains    = [var.cloudflare_domain, "www.${var.cloudflare_domain}"]
+  mode       = "managed"
+  region     = "world"
+}

@@ -10,6 +10,8 @@ function alter(mazmo_url: string): PublicAlter {
     mazmo_url,
     cover_url: null,
     excerpt: "LEAN TODO",
+    id: null,
+    accepts_registrations: false,
   };
 }
 

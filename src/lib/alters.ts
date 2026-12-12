@@ -1,6 +1,11 @@
 import type { components } from "../api/types";
 
-export type PublicAlter = components["schemas"]["PublicAlter"];
+import type { AltersSource } from "./get-alters";
+
+/** `id` is null while the backend does not send it yet. */
+export type PublicAlter = Omit<components["schemas"]["PublicAlter"], "id"> & {
+  id: string | null;
+};
 
 export const AFTER_START_MARGIN_MS = 12 * 60 * 60 * 1000;
 
@@ -18,6 +23,24 @@ export function selectAlters(
     .filter((a) => time(a) + AFTER_START_MARGIN_MS <= now.getTime())
     .sort((a, b) => time(b) - time(a));
   return { next: upcoming[0] ?? null, past };
+}
+
+/**
+ * The alter that takes sign-up requests: only from fresh data, with an id,
+ * and the earliest one if the backend flags two by mistake.
+ */
+export function selectOpenAlter(
+  alters: PublicAlter[],
+  source: AltersSource,
+): (PublicAlter & { id: string }) | null {
+  if (source !== "backend" && source !== "fresh-cache") return null;
+  const open = alters
+    .filter(
+      (a): a is PublicAlter & { id: string } =>
+        a.accepts_registrations && a.id !== null,
+    )
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  return open[0] ?? null;
 }
 
 function parts(iso: string, options: Intl.DateTimeFormatOptions) {

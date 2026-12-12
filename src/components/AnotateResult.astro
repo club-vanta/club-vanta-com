@@ -1,0 +1,125 @@
+---
+import Inner from "../layouts/Inner.astro";
+
+interface Props {
+  title: string;
+  /** The last word goes on its own line, in red, as in /primera-vez. */
+  heading: string;
+  band: string;
+}
+
+const { title, heading, band } = Astro.props;
+const split = heading.lastIndexOf(" ");
+const lead = split === -1 ? "" : heading.slice(0, split);
+const accent = split === -1 ? heading : heading.slice(split + 1);
+
+// The answer to one person's request: never cached, by the Worker or the
+// browser.
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<Inner title={title} description={band} wide>
+  <div class="result" data-testid="result">
+    <h1 class="cond">
+      {lead}
+      <em>{accent}</em>
+    </h1>
+    <div class="text">
+      <p class="band cond">{band}</p>
+      <div class="body">
+        <slot />
+      </div>
+    </div>
+  </div>
+</Inner>
+
+<style>
+  /* One answer, said large: the heading on the left and what comes next on
+     the right, so a wide screen is not a short line and an empty page. */
+  .result {
+    display: grid;
+    gap: var(--space-32);
+    margin: 30px 0 var(--space-48);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 130px;
+    line-height: 0.8;
+    overflow-wrap: break-word;
+  }
+
+  h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--red);
+  }
+
+  .band {
+    margin: 0 0 var(--space-32);
+    background: var(--red);
+    color: var(--ink);
+    padding: 18px 24px;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .body {
+    max-width: 44ch;
+    font-size: var(--text-intro);
+    line-height: 1.4;
+  }
+
+  .body :global(p) {
+    margin: 0 0 var(--space-24);
+  }
+
+  .body :global(a) {
+    display: inline-block;
+    padding: 14px 22px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: var(--text-body);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (min-width: 1400px) {
+    .result {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: end;
+      gap: var(--space-64);
+      margin-top: var(--space-64);
+    }
+
+    h1 {
+      font-size: clamp(130px, 9vw, 240px);
+    }
+
+    .band {
+      font-size: clamp(30px, 1.9vw, 48px);
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .result {
+      margin: var(--space-24) 0 var(--space-32);
+    }
+
+    h1 {
+      font-size: 74px;
+    }
+
+    .band {
+      margin-bottom: var(--space-24);
+      padding: var(--space-16);
+      font-size: 24px;
+      line-height: 1.05;
+    }
+
+    .body :global(a) {
+      display: block;
+      text-align: center;
+    }
+  }
+</style>

@@ -11,7 +11,7 @@ import { loadAlters } from "../lib/load-alters";
 const MAZMO = "https://mazmo.net/@ClubVanta";
 
 const now = new Date();
-const { next, past } = selectAlters(await loadAlters(now), now);
+const { next, past } = selectAlters((await loadAlters(now)).alters, now);
 const entries: { alter: PublicAlter; upcoming: boolean }[] = [
   ...(next ? [{ alter: next, upcoming: true }] : []),
   ...past.map((alter) => ({ alter, upcoming: false })),

@@ -4,12 +4,13 @@ Todo lo de Cloudflare que no es código del sitio se declara acá con OpenTofu (
 
 Qué declara:
 
-| Recurso                                 | Para qué                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------- |
-| `cloudflare_worker.site`                | El Worker `club-vanta-com` (solo el nombre, observability y subdominio) |
-| `cloudflare_workers_custom_domain.apex` | `club-vanta.com` apunta al Worker                                       |
-| `cloudflare_workers_custom_domain.www`  | `www.club-vanta.com` apunta al Worker (el sitio redirige a apex)        |
-| `cloudflare_zone_setting.ssl`           | Modo SSL de toda la zona (`flexible`)                                   |
+| Recurso                                 | Para qué                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `cloudflare_worker.site`                | El Worker `club-vanta-com` (solo el nombre, observability y subdominio)  |
+| `cloudflare_workers_custom_domain.apex` | `club-vanta.com` apunta al Worker                                        |
+| `cloudflare_workers_custom_domain.www`  | `www.club-vanta.com` apunta al Worker (el sitio redirige a apex)         |
+| `cloudflare_zone_setting.ssl`           | Modo SSL de toda la zona (`flexible`)                                    |
+| `cloudflare_turnstile_widget.anotate`   | Turnstile del form de `/anotate` (ver "Turnstile y secrets de /anotate") |
 
 El modo SSL vivía en `../alter-tracker-backend/infra/` (la parte de AWS) y se pasó acá el 2026-11-29, cuando AWS se dio de baja: afecta a todos los hostnames de la zona, no solo a la API. Se importó sin cambios. El token actual alcanza para leerlo; para cambiar el valor hace falta sumarle Zone > Zone Settings > Edit.
 
@@ -23,6 +24,7 @@ Un solo token de Cloudflare, llamado `club-vanta-com`, sirve para Wrangler y par
 
 - Account > Workers Scripts > Edit
 - Account > Account Settings > Read
+- Account > Turnstile > Edit (el widget de `/anotate`, creado el 2026-12-12)
 - Zone (`club-vanta.com`) > Workers Routes > Edit
 - Zone > DNS > Read
 - Zone > Zone > Read
@@ -134,6 +136,45 @@ direnv exec . bash -c 'cd infra && tofu import cloudflare_worker.site "$CLOUDFLA
 ```
 
 El `<worker_id>` es el `id` del Worker, que puede no ser igual al nombre. Buscalo con `GET /accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers` (el campo `id` del Worker `club-vanta-com`). Después seguí con el paso 4.
+
+## Turnstile y secrets de /anotate
+
+El form de `/anotate` usa un widget de Turnstile (`cloudflare_turnstile_widget.anotate`) y el Worker necesita dos secrets: `TURNSTILE_SECRET_KEY` y `ALTERS_API_TOKEN`. El sitekey es público y va en `wrangler.jsonc`. Cada paso se corre con confirmación del usuario, y antes de mergear la PR de `/anotate`.
+
+1. **Permiso del token.** Al token `club-vanta-com` sumale Account > Turnstile > Edit, y anotalo en "Credenciales". Sin ese permiso, el plan del widget da 403.
+
+2. **Crear el widget y copiar el sitekey:**
+
+   ```bash
+   direnv exec . bash -c 'cd infra && tofu apply -target=cloudflare_turnstile_widget.anotate'
+   direnv exec . bash -c 'cd infra && tofu output -raw turnstile_site_key'
+   ```
+
+   Copiá ese valor en `vars.TURNSTILE_SITE_KEY` de `wrangler.jsonc`, en lugar de `pending-tofu-output-turnstile_site_key`. Es público, se commitea.
+
+3. **Secret de Turnstile**, sin pegarlo en ningún lado:
+
+   ```bash
+   direnv exec . bash -c 'cd infra && tofu output -raw turnstile_secret_key' | direnv exec . npx wrangler secret put TURNSTILE_SECRET_KEY
+   ```
+
+4. **Token del backend.** Un ADMIN de Club Vanta lo crea en Velvet (página de la org, permiso `registrations:create`, nombre "Sitio club-vanta.com"). Verificalo sin dejarlo en el historial:
+
+   ```bash
+   read -rs T && curl -s -H "Authorization: Bearer $T" https://api-alter-tracker.club-vanta.com/api-tokens/verify; unset T
+   ```
+
+   Tiene que responder `{"status":"active"}`. Cargalo con `direnv exec . npx wrangler secret put ALTERS_API_TOKEN`, que pide el valor con la entrada oculta.
+
+5. **Comprobar:** `direnv exec . npx wrangler secret list` muestra `ALTERS_API_TOKEN` y `TURNSTILE_SECRET_KEY`. `wrangler secret put` despliega una versión nueva con el código que esté en producción, así que hacerlo antes de mergear la PR es inocuo.
+
+6. **Rotar el token del backend:** en Velvet, "Rotar" con un período de gracia (por ejemplo, 1 hora); cargá el secret nuevo con el punto 4, verificalo y dejá que venza la gracia. Si se filtró, gracia "de inmediato".
+
+7. **Rotar el secret de Turnstile:** el provider no tiene una acción para rotarlo, y hacerlo por la API o el panel dejaría a OpenTofu desfasado, así que se recrea el widget: `direnv exec . bash -c 'cd infra && tofu apply -replace=cloudflare_turnstile_widget.anotate'`, después los puntos 2 y 3, y deploy.
+
+8. **Previews:** los secrets no llegan a las Previews y no hay que cargarlos ahí. Usan las claves de prueba de Turnstile (vars en el bloque `previews` de `wrangler.jsonc`) y, sin `ALTERS_API_TOKEN`, una Preview nunca llama al backend.
+
+9. El secret de Turnstile queda en el estado de OpenTofu (bucket S3 privado), como cualquier atributo sensible.
 
 ## Rollback
 
