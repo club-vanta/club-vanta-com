@@ -7,15 +7,12 @@ import { loadAlters } from "../../lib/load-alters";
 
 const MAZMO = "https://mazmo.net/@ClubVanta";
 
-// COPY PROVISORIO
 const TITLE = "Anotate sin mazmo · Club Vanta";
-// COPY PROVISORIO
 const DESCRIPTION =
-  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: el staff revisa cada pedido y, si va, te escribe por WhatsApp.";
+  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: desde la organización revisamos cada pedido y, si queda aprobado, te escribimos por WhatsApp.";
 
-// COPY PROVISORIO
 const MESSAGES: Record<AnotateError, string> = {
-  alias: "Poné un alias de hasta 64 letras.",
+  alias: "Poné cómo querés que te llamemos, hasta 64 letras.",
   telefono: "Revisá el número: tiene que tener código de área.",
   codigo: "Revisá el código de país: un + y hasta 4 números, como +54.",
   reglas: "Para venir tenés que leer y aceptar las reglas.",
@@ -40,11 +37,10 @@ const TARGETS: Partial<Record<AnotateError, string>> = {
   turnstile: "enviar",
 };
 
-// COPY PROVISORIO
 const STEPS = [
-  "Mandás tu alias y tu WhatsApp.",
-  "El staff revisa cada pedido.",
-  "Si va, te escribimos por WhatsApp.",
+  "Nos decís cómo llamarte y tu WhatsApp.",
+  "Lo revisamos desde la organización.",
+  "Si queda aprobado, te escribimos por WhatsApp.",
 ];
 
 const param = Astro.url.searchParams.get("error");
@@ -71,13 +67,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 ---
 
 <Inner title={TITLE} description={DESCRIPTION} wide>
-  {/* COPY PROVISORIO */}
   <div class="head">
     <h1 class="cond">
       Pedí tu <em>lugar</em>
     </h1>
   </div>
-  {/* COPY PROVISORIO */}
   <p class="band cond">
     ¿Tenés mazmo?{" "}
     {open ? (
@@ -89,7 +83,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 
   {open ? (
     <div class="layout">
-      {/* COPY PROVISORIO: aria-label and the flyer's alt text. */}
       <section class="alter" data-testid="anotate-alter" aria-label="Alter">
         <div class="cover">
           <span class="blank cond" aria-hidden="true">
@@ -105,7 +98,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
           )}
         </div>
         <div class="what">
-          {/* COPY PROVISORIO */}
           <p class="kicker cond">Fecha abierta</p>
           <h2 class="cond">{open.short_name}</h2>
           <p class="when gothic">{formatNextDate(open.date)}</p>
@@ -113,10 +105,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
       </section>
 
       <div class="side">
-        {/* COPY PROVISORIO */}
         <p class="intro">
-          Si no tenés perfil en mazmo, pedí tu lugar acá. El staff revisa cada
-          pedido y, si va, te escribe por WhatsApp.
+          Si no tenés perfil en mazmo, pedí tu lugar acá. Desde la organización
+          revisamos cada pedido y, si queda aprobado, te escribimos por
+          WhatsApp.
         </p>
 
         {/* Focused on load, so a screen reader starts at the error after
@@ -131,7 +123,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
             autofocus
             data-testid="anotate-error"
           >
-            {/* COPY PROVISORIO */}
             <p class="cond">No pudimos mandar el pedido</p>
             {TARGETS[error] ? (
               <a href={`#${TARGETS[error]}`}>{MESSAGES[error]}</a>
@@ -151,7 +142,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
           <input type="hidden" name="meetup_id" value={open.id} />
 
           <div class="field">
-            {/* COPY PROVISORIO */}
             <label for="alias">¿Cómo querés que te llamemos?</label>
             <input
               id="alias"
@@ -174,7 +164,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
 
           <div class="phone">
             <div class="field code">
-              {/* COPY PROVISORIO */}
               <label for="codigo">Código</label>
               <input
                 id="codigo"
@@ -188,7 +177,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
               />
             </div>
             <div class="field">
-              {/* COPY PROVISORIO */}
               <label for="telefono">Teléfono de WhatsApp</label>
               <input
                 id="telefono"
@@ -201,7 +189,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
                 {...errorProps("telefono", "telefono-hint")}
               />
             </div>
-            {/* COPY PROVISORIO */}
             <p class="hint" id="telefono-hint">
               Con código de área, por ejemplo 11 1234 5678.
             </p>
@@ -218,7 +205,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
           </div>
 
           <div class="field">
-            {/* COPY PROVISORIO */}
             <label for="referido">
               ¿Quién te recomendó el club? <span>(opcional)</span>
             </label>
@@ -245,7 +231,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
                 required
                 {...errorProps("reglas")}
               />
-              {/* COPY PROVISORIO */}
               <label for="reglas">
                 Leí y acepto las <a href="/reglas">reglas</a>
               </label>
@@ -263,7 +248,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
                 required
                 {...errorProps("mayor")}
               />
-              {/* COPY PROVISORIO */}
               <label for="mayor">Soy mayor de 18</label>
               {error === "mayor" && (
                 <p class="err" id="mayor-error">
@@ -281,21 +265,18 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
             data-language="es"
           />
           <noscript>
-            {/* COPY PROVISORIO */}
             <p class="hint">
               La verificación anti bots necesita JavaScript: activalo para
               mandar el pedido.
             </p>
           </noscript>
 
-          {/* COPY PROVISORIO */}
           <button class="send cond" type="submit" id="enviar">
             Pedir mi lugar
           </button>
         </form>
       </div>
 
-      {/* COPY PROVISORIO */}
       <ol class="steps" aria-label="Cómo sigue">
         {STEPS.map((step) => (
           <li>{step}</li>
@@ -304,7 +285,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
     </div>
   ) : (
     <div class="closed" data-testid="anotate-closed">
-      {/* COPY PROVISORIO */}
       <h2>Ahora no hay ninguna fecha abierta para pedir lugar.</h2>
       <p>Cuando salga la próxima, la publicamos en mazmo.</p>
       <a class="btn" href={MAZMO}>
