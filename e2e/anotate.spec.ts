@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { NEXT } from "./fixtures.mjs";
-import { collectErrors, expectNoSeriousA11y, setScenario } from "./helpers";
+import { E2E_API_TOKEN, NEXT } from "./fixtures.mjs";
+import {
+  collectErrors,
+  expectNoSeriousA11y,
+  lastRegistration,
+  postAnotate,
+  setRegistrationMode,
+  setScenario,
+  setTurnstileMode,
+  testIp,
+} from "./helpers";
 
 const MAZMO = "https://mazmo.net/@ClubVanta";
 const TEST_SITEKEY = "1x00000000000000000000AA";
@@ -150,5 +159,156 @@ test.describe("/anotate: la página", () => {
     await setScenario(request, "no-next");
     await page.goto("/anotate");
     await expectNoSeriousA11y(page);
+  });
+});
+
+/** A valid form, as the browser sends it with the Turnstile test sitekey. */
+const VALID = {
+  meetup_id: NEXT.id,
+  alias: "Luna",
+  codigo: "+54",
+  telefono: "11 1234-5678",
+  reglas: "on",
+  mayor: "on",
+  referido: "",
+  "cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX",
+};
+
+test.describe("/anotate: el envío", () => {
+  test.beforeEach(async ({ request }) => setScenario(request, "with-next"));
+
+  test("enviado: el form lleva a /anotate/listo y el backend recibe el pedido", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const ip = testIp(testInfo, 1);
+    // The IP goes only on the POST to the Worker, never to Cloudflare.
+    await page.route("**/api/anotate", (route) =>
+      route.continue({
+        headers: { ...route.request().headers(), "cf-connecting-ip": ip },
+      }),
+    );
+    const errors = collectErrors(page);
+    await page.goto("/anotate");
+    await page.getByLabel(/alias/i).fill("Luna");
+    await page.getByLabel(/teléfono/i).fill("11 1234-5678");
+    await page.getByLabel(/reglas/i).check();
+    await page.getByLabel(/18/).check();
+    await expect(
+      page.locator('input[name="cf-turnstile-response"]'),
+    ).not.toHaveValue("", { timeout: 15_000 });
+    await page.getByRole("button", { name: /enviar|pedir/i }).click();
+    await expect(page).toHaveURL(/\/anotate\/listo$/);
+    const last = await lastRegistration(request);
+    expect(last?.authorization).toBe(`Bearer ${E2E_API_TOKEN}`);
+    expect(last?.body).toEqual({
+      meetup_id: NEXT.id,
+      alias: "Luna",
+      phone: "+541112345678",
+      referred_by: null,
+      accepted_rules: true,
+      confirmed_adult: true,
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test("alter que cambió: 409 lleva a /anotate/cerrado", async ({
+    request,
+  }, testInfo) => {
+    await setRegistrationMode(request, "closed");
+    expect(await postAnotate(request, VALID, testIp(testInfo, 2))).toEqual({
+      status: 303,
+      location: "/anotate/cerrado",
+    });
+  });
+
+  test("número inválido: 422 vuelve al form", async ({ request }, testInfo) => {
+    await setRegistrationMode(request, "invalid-phone");
+    expect(await postAnotate(request, VALID, testIp(testInfo, 3))).toEqual({
+      status: 303,
+      location: "/anotate?error=telefono",
+    });
+  });
+
+  test("backend caído: /anotate/error", async ({ page, request }, testInfo) => {
+    await setRegistrationMode(request, "down");
+    const result = await postAnotate(request, VALID, testIp(testInfo, 4));
+    expect(result).toEqual({ status: 303, location: "/anotate/error" });
+    await page.goto(result.location ?? "");
+    await expect(page.getByTestId("result")).toContainText("probá más tarde");
+  });
+
+  test("Turnstile inválido: vuelve al form y no llama al backend", async ({
+    request,
+  }, testInfo) => {
+    await setTurnstileMode(request, "fail");
+    expect(await postAnotate(request, VALID, testIp(testInfo, 5))).toEqual({
+      status: 303,
+      location: "/anotate?error=turnstile",
+    });
+    expect(await lastRegistration(request)).toBeNull();
+  });
+
+  test("límite: el cuarto envío en un minuto se frena", async ({
+    request,
+  }, testInfo) => {
+    const ip = testIp(testInfo, 9);
+    for (let i = 0; i < 3; i++) {
+      expect(await postAnotate(request, VALID, ip)).toEqual({
+        status: 303,
+        location: "/anotate/listo",
+      });
+    }
+    expect(await postAnotate(request, VALID, ip)).toEqual({
+      status: 303,
+      location: "/anotate?error=limite",
+    });
+  });
+
+  test("campo faltante: vuelve al form sin llamar al backend", async ({
+    request,
+  }, testInfo) => {
+    const withoutAdult: Record<string, string> = { ...VALID };
+    delete withoutAdult.mayor;
+    expect(
+      await postAnotate(request, withoutAdult, testIp(testInfo, 6)),
+    ).toEqual({ status: 303, location: "/anotate?error=mayor" });
+    expect(await lastRegistration(request)).toBeNull();
+  });
+
+  test("POST de otro origen: 403", async ({ request }, testInfo) => {
+    const result = await postAnotate(
+      request,
+      VALID,
+      testIp(testInfo, 7),
+      "https://evil.example",
+    );
+    expect(result.status).toBe(403);
+    expect(await lastRegistration(request)).toBeNull();
+  });
+
+  test("sin alter abierto: un meetup_id viejo da lo que diga el backend", async ({
+    request,
+  }, testInfo) => {
+    await setScenario(request, "no-next");
+    await setRegistrationMode(request, "closed");
+    expect(await postAnotate(request, VALID, testIp(testInfo, 8))).toEqual({
+      status: 303,
+      location: "/anotate/cerrado",
+    });
+  });
+
+  test("el HTML no tiene datos de ubicación", async ({ request }) => {
+    const html = await (await request.get("/anotate")).text();
+    expect(html).toContain(NEXT.short_name);
+    for (const word of [
+      /Chile/,
+      /\blat\b/,
+      /\blng\b/,
+      /\baddress\b/i,
+      /latitude|longitude|location_label/,
+    ]) {
+      expect(html).not.toMatch(word);
+    }
   });
 });

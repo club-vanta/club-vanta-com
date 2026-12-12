@@ -127,3 +127,12 @@ export const SCENARIOS = {
 export const BROKEN_PAST = 1;
 
 export const SLOW_MS = 5000;
+
+/** Modes of the fake `POST /integrations/registrations` (default first). */
+export const REGISTRATION_MODES = ["accept", "closed", "invalid-phone", "down"];
+
+/** Modes of the fake Turnstile siteverify (default first). */
+export const TURNSTILE_MODES = ["pass", "fail"];
+
+/** The API token of the e2e build (wrangler.jsonc, env.e2e). */
+export const E2E_API_TOKEN = "vnt_e2e_not_a_real_token";

@@ -9,6 +9,11 @@ import { isLocalApi } from "../../lib/get-alters";
 
 const TIMEOUT_MS = 5000;
 
+// The deps call `deps.fetchImpl(...)`, which passes `deps` as `this`, and
+// the Workers fetch then throws "Illegal invocation". A wrapper keeps the
+// global as `this`.
+const fetchImpl: typeof fetch = (input, init) => fetch(input, init);
+
 /** The fake siteverify of the e2e build is used only when it is local. */
 function verifyUrl(): string {
   const url = env.TURNSTILE_VERIFY_URL;
@@ -33,12 +38,12 @@ export const POST: APIRoute = async (context) => {
         .map((h) => h.trim())
         .filter((h) => h !== ""),
       verifyUrl: verifyUrl(),
-      fetchImpl: fetch,
+      fetchImpl,
       timeoutMs: TIMEOUT_MS,
     },
     apiUrl: env.ALTERS_API_URL,
     apiToken: env.ALTERS_API_TOKEN,
-    fetchImpl: fetch,
+    fetchImpl,
     timeoutMs: TIMEOUT_MS,
     log: (event, data) => {
       const write =

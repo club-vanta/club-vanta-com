@@ -52,6 +52,8 @@ Learned while building the site. Each one cost time once. Every session adds to 
 - The e2e tests share one fake backend and one snapshot cache (`workers: 1`). Scenario `down` falls back to the snapshot an earlier test cached, so it does not give an empty page: to test an empty page, use `empty`.
 - `tofu providers schema -json` needs the S3 backend initialized: after `tofu init -backend=false` it fails with "Backend initialization required". Without credentials, check a new resource with `tofu init -backend=false && tofu validate`, which already rejects unknown or missing attributes.
 - The e2e teardown and `npm run preview` leave `workerd` and `astro preview` running. Find them with `pgrep -x workerd` and `pgrep -af "astro preview"`, then kill them by PID before finishing. Never `pkill -f workerd`: `-f` also matches the agent's own shell when its command line mentions workerd, and kills it (exit 144). For the same reason `pgrep -af "astro preview"` lists the agent's own shell too: check each PID with `ps -o pid,ppid,args -p <pids>` and kill only `workerd`, `node .../astro preview` and its `npm exec` parent.
+- Unit tests with a mocked `fetchImpl` do not catch this: in the Worker, `deps.fetchImpl(...)` with `fetchImpl: fetch` throws "Illegal invocation" (the call passes `deps` as `this`), and the catch turns it into a quiet failure. Pass a wrapper (`(input, init) => fetch(input, init)`) or destructure it before calling, as `get-alters.ts` does.
+- `POST /api/anotate` allows 3 requests a minute per IP, and the limiter keeps counting across tests, projects and `--repeat-each`. Give each e2e request its own IP with `testIp(testInfo, n)` from `e2e/helpers.ts`.
 
 **Accessibility and CSS**
 
