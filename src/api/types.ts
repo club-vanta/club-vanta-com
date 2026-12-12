@@ -590,10 +590,11 @@ export interface paths {
         head?: never;
         /**
          * Edit a guest's displayname, Instagram handle and/or phone
-         * @description Edit a guest's displayname, instagram_username and/or phone.
+         * @description Edit a guest's displayname, instagram_username, phone and/or telegram_username.
          *
          *     A key omitted from the request body is left untouched. A key sent
-         *     explicitly as null clears it - but only for instagram_username and phone.
+         *     explicitly as null clears it - but only for instagram_username, phone
+         *     and telegram_username.
          *     displayname is typed str | None on the request schema, so the schema
          *     itself accepts {"displayname": null} without a 422; it is this
          *     function's own guard (payload.displayname is not None) that silently
@@ -619,8 +620,13 @@ export interface paths {
          *     guest of the org has it, and writes EventLog(GUEST_PHONE_CHANGED)
          *     with the number masked. The same number in another format is no change.
          *
-         *     Sending the phone or instagram_username key at all (null clears) takes an
-         *     org admin: 403 "contact_admin_only".
+         *     telegram_username is normalized like a registration's (422
+         *     "invalid_telegram" if it breaks Telegram's rules). It is not unique: a
+         *     real change writes EventLog(GUEST_TELEGRAM_CHANGED) with the previous
+         *     handle.
+         *
+         *     Sending the phone, instagram_username or telegram_username key at all
+         *     (null clears) takes an org admin: 403 "contact_admin_only".
          */
         patch: operations["update_guest_organizations__org_id__guests__guest_id__patch"];
         trace?: never;
@@ -1698,7 +1704,9 @@ export interface paths {
          *     reveals nothing (staff see it as signals). 409 {"detail":
          *     "registration_closed"} if meetup_id is not the org's next open alter
          *     (it changed, started, was finalized, or is not of this org). 422
-         *     {"detail": "invalid_phone"} if the number is not usable.
+         *     {"detail": "invalid_phone"} if the number is not usable, then 422
+         *     {"detail": "invalid_telegram"} if the handle breaks Telegram's rules
+         *     (a-z, 0-9 and _, 5 to 32 characters, after removing @ or a t.me link).
          */
         post: operations["create_registration_integrations_registrations_post"];
         delete?: never;
@@ -2679,7 +2687,8 @@ export interface components {
          *     linked guests that haven't appeared in a sync or link-mazmo call yet
          *     - two different situations, same null result here.
          *
-         *     phone is E.164, or None when staff never set one.
+         *     phone is E.164, or None when staff never set one. telegram_username is
+         *     lowercase without @, or None.
          */
         GuestPublic: {
             /**
@@ -2697,6 +2706,8 @@ export interface components {
             instagram_username: string | null;
             /** Phone */
             phone: string | null;
+            /** Telegram Username */
+            telegram_username: string | null;
             mazmo_profile?: components["schemas"]["GuestMazmoProfilePublic"] | null;
         };
         /**
@@ -2769,6 +2780,8 @@ export interface components {
             instagram_username: string | null;
             /** Phone */
             phone: string | null;
+            /** Telegram Username */
+            telegram_username: string | null;
             mazmo_profile?: components["schemas"]["GuestMazmoProfilePublic"] | null;
             /**
              * Is Banned
@@ -3477,8 +3490,9 @@ export interface components {
          * RegistrationCreateRequest
          * @description Body of POST /integrations/registrations, sent by the website's Worker.
          *
-         *     phone is taken as the person wrote it; the backend normalizes it to
-         *     E.164. Both consents must be true. An empty referred_by is null.
+         *     phone and telegram_username are taken as the person wrote them; the
+         *     backend normalizes them (E.164, and a lowercase handle without @ or
+         *     t.me link). Both consents must be true. An empty referred_by is null.
          */
         RegistrationCreateRequest: {
             /**
@@ -3490,6 +3504,8 @@ export interface components {
             alias: string;
             /** Phone */
             phone: string;
+            /** Telegram Username */
+            telegram_username: string;
             /** Referred By */
             referred_by?: string | null;
             /**
@@ -3517,6 +3533,8 @@ export interface components {
             alias: string;
             /** Phone */
             phone: string | null;
+            /** Telegram Username */
+            telegram_username: string | null;
             /** Referred By */
             referred_by: string | null;
             status: components["schemas"]["RegistrationStatus"];
@@ -3539,7 +3557,11 @@ export interface components {
         };
         /**
          * RegistrationSignalsPublic
-         * @description What staff should know about the request's phone before deciding.
+         * @description What staff should know about the request before deciding.
+         *
+         *     guest_telegram_username (the handle saved on the phone's guest) and
+         *     telegram_owner (another guest with the request's handle) come from
+         *     contact data: only an org admin gets them, others get null.
          */
         RegistrationSignalsPublic: {
             /** Guest Id */
@@ -3552,6 +3574,9 @@ export interface components {
             previous_requests: number;
             /** Previous Rejected */
             previous_rejected: number;
+            /** Guest Telegram Username */
+            guest_telegram_username: string | null;
+            telegram_owner: components["schemas"]["TelegramOwnerPublic"] | null;
         };
         /**
          * RegistrationStatus
@@ -3995,6 +4020,19 @@ export interface components {
             total_in_db: number;
         };
         /**
+         * TelegramOwnerPublic
+         * @description Another guest of the org who already has the request's Telegram handle.
+         */
+        TelegramOwnerPublic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Displayname */
+            displayname: string;
+        };
+        /**
          * TemperatureBandRowPublic
          * @description Meetups whose average temperature falls in one band. avg_attended is the mean
          *     attended per event; no_show_rate is pooled over the band (all no-shows over
@@ -4043,15 +4081,16 @@ export interface components {
         };
         /**
          * UpdateGuestRequest
-         * @description Request body for editing a guest's displayname, Instagram handle and/or phone.
+         * @description Request body for editing a guest's displayname, Instagram handle, phone and/or Telegram handle.
          *
          *     Every field is optional (partial update). Whether an omitted key
          *     means "don't touch" or an explicit null means "clear it" is
          *     resolved by the router via payload.model_fields_set, not by this
          *     schema - see update_guest() in app/routers/guests.py.
          *
-         *     phone is taken in any format the person wrote it in; the router
-         *     normalizes it to E.164 (app.services.phone).
+         *     phone and telegram_username are taken in any format the person wrote
+         *     them in; the router normalizes them (app.services.phone,
+         *     app.services.telegram).
          */
         UpdateGuestRequest: {
             /** Displayname */
@@ -4060,6 +4099,8 @@ export interface components {
             instagram_username?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Telegram Username */
+            telegram_username?: string | null;
         };
         /**
          * UserPublic
@@ -7719,7 +7760,7 @@ export interface operations {
     list_all_events_organizations__org_id__events__get: {
         parameters: {
             query?: {
-                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
+                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUEST_TELEGRAM_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
                 type?: string | null;
                 /** @description Events after this timestamp */
                 since?: string | null;
@@ -7794,7 +7835,7 @@ export interface operations {
     list_meetup_events_organizations__org_id__events_meetups__meetup_id__get: {
         parameters: {
             query?: {
-                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
+                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUEST_TELEGRAM_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
                 type?: string | null;
                 /** @description Events after this timestamp */
                 since?: string | null;
@@ -7873,7 +7914,7 @@ export interface operations {
     list_guest_events_organizations__org_id__events_guests__guest_id__get: {
         parameters: {
             query?: {
-                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
+                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUEST_TELEGRAM_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
                 type?: string | null;
                 /** @description Events after this timestamp */
                 since?: string | null;
@@ -7954,7 +7995,7 @@ export interface operations {
     list_staff_events_organizations__org_id__events_staff__staff_id__get: {
         parameters: {
             query?: {
-                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
+                /** @description Filter by event type(s), comma-separated: CHECK_IN, UNDO_CHECK_IN, BAN, UNBAN, MEETUP_FINALIZED, MEETUP_UNFINALIZED, WALKIN, GUEST_CREATED, GUEST_MAZMO_LINKED, GUEST_MAZMO_UNLINKED, GUEST_DISPLAYNAME_CHANGED, PAYMENT_RECORDED, PAYMENT_REVOKED, PAYMENT_REQUIREMENT_ENABLED, PAYMENT_REQUIREMENT_DISABLED, GUEST_TYPE_CHANGED, GUEST_PHONE_CHANGED, GUEST_TELEGRAM_CHANGED, GUESTS_MERGED, API_TOKEN_CREATED, API_TOKEN_ROLLED, API_TOKEN_UPDATED, API_TOKEN_DELETED, REGISTRATION_REQUESTED, REGISTRATION_APPROVED, REGISTRATION_REJECTED, REGISTRATION_CONTACTED */
                 type?: string | null;
                 /** @description Events after this timestamp */
                 since?: string | null;

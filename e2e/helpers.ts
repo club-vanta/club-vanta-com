@@ -54,7 +54,8 @@ export async function expectNoSeriousA11y(page: Page, exclude: string[] = []) {
   ).toEqual([]);
 }
 
-export type RegistrationMode = "accept" | "closed" | "invalid-phone" | "down";
+export type RegistrationMode =
+  "accept" | "closed" | "invalid-phone" | "invalid-telegram" | "down";
 export type TurnstileMode = "pass" | "fail";
 
 /** Switches what the fake `POST /integrations/registrations` answers. */

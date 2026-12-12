@@ -3,7 +3,9 @@ import {
   handleAnotate,
   limitKey,
   maskPhone,
+  maskTelegram,
   MAX_BODY_BYTES,
+  normalizeTelegram,
   parseAnotateForm,
   SITEVERIFY_URL,
   verifyTurnstile,
@@ -22,6 +24,7 @@ function form(over: Record<string, string | null> = {}) {
     alias: "Luna",
     codigo: "+54",
     telefono: "11 1234-5678",
+    telegram: "@Luna_Tg",
     referido: "",
     reglas: "on",
     mayor: "on",
@@ -184,6 +187,41 @@ describe("maskPhone", () => {
   });
 });
 
+describe("normalizeTelegram", () => {
+  it.each([
+    ["luna_tg", "luna_tg"],
+    ["@Luna_Tg", "luna_tg"],
+    ["  @luna_tg  ", "luna_tg"],
+    ["t.me/luna_tg", "luna_tg"],
+    ["https://t.me/Luna_Tg", "luna_tg"],
+    ["HTTP://T.ME/luna_tg", "luna_tg"],
+    ["1luna", "1luna"],
+    ["a".repeat(32), "a".repeat(32)],
+  ])("keeps %s as %s", (raw, username) => {
+    expect(normalizeTelegram(raw)).toBe(username);
+  });
+  it.each([
+    "",
+    "@",
+    "luna",
+    "a".repeat(33),
+    "luna tg",
+    "luna-tg",
+    "lúna_tg",
+    "luna.tg",
+    "t.me/",
+    "@@luna_tg",
+  ])("rejects %j, as the backend does", (raw) => {
+    expect(normalizeTelegram(raw)).toBeNull();
+  });
+});
+
+describe("maskTelegram", () => {
+  it("keeps the first and last characters, like the backend", () => {
+    expect(maskTelegram("luna_tg")).toBe("l*****g");
+  });
+});
+
 describe("limitKey", () => {
   it("keys an IPv4 address on the whole address", () => {
     expect(limitKey("203.0.113.7")).toBe("anotate:203.0.113.7");
@@ -214,6 +252,7 @@ describe("parseAnotateForm", () => {
         meetup_id: META,
         alias: "Luna",
         phone: "+541112345678",
+        telegram_username: "luna_tg",
         referred_by: null,
         accepted_rules: true,
         confirmed_adult: true,
@@ -252,6 +291,10 @@ describe("parseAnotateForm", () => {
     [{ codigo: "AR" }, "codigo"],
     [{ codigo: "" }, "codigo"],
     [{ codigo: "+12345" }, "codigo"],
+    [{ telegram: "luna" }, "telegram"],
+    [{ telegram: "luna tg" }, "telegram"],
+    [{ telegram: "" }, "telegram"],
+    [{ telegram: null }, "telegram"],
     [{ reglas: null }, "reglas"],
     [{ reglas: "yes" }, "reglas"],
     [{ mayor: null }, "mayor"],
@@ -366,6 +409,7 @@ describe("handleAnotate", () => {
     const text = JSON.stringify(logs);
     expect(text).not.toContain("Luna");
     expect(text).not.toContain("12345678");
+    expect(text).not.toContain("luna_tg");
     expect(text).not.toContain("tok-e2e");
   }
 
@@ -548,6 +592,12 @@ describe("handleAnotate", () => {
       "info",
     ],
     [
+      "422 invalid_telegram",
+      async () => json({ detail: "invalid_telegram" }, 422),
+      "/anotate?error=telegram",
+      "info",
+    ],
+    [
       "422 from FastAPI validation",
       async () =>
         json(
@@ -601,26 +651,26 @@ describe("handleAnotate", () => {
     expectNoPrivateData(t.logs);
   });
 
-  it("logs the status and the masked phone on a backend error", async () => {
+  it("logs the status and the masked phone and Telegram on a backend error", async () => {
     const t = makeDeps(async () => new Response("oops", { status: 500 }));
     await submit(post(form()), t.deps);
     expect(t.logs).toEqual([
       {
         level: "error",
         event: "anotate.backend_status",
-        data: { status: 500, phone: "+54******5678" },
+        data: { status: 500, phone: "+54******5678", telegram: "l*****g" },
       },
     ]);
   });
 
-  it("logs the masked phone when the backend is unreachable", async () => {
+  it("logs the masked phone and Telegram when the backend is unreachable", async () => {
     const t = makeDeps(async () => Promise.reject(new TypeError("net")));
     await submit(post(form()), t.deps);
     expect(t.logs).toEqual([
       {
         level: "error",
         event: "anotate.backend_unreachable",
-        data: { phone: "+54******5678" },
+        data: { phone: "+54******5678", telegram: "l*****g" },
       },
     ]);
   });

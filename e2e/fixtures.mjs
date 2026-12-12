@@ -129,7 +129,13 @@ export const BROKEN_PAST = 1;
 export const SLOW_MS = 5000;
 
 /** Modes of the fake `POST /integrations/registrations` (default first). */
-export const REGISTRATION_MODES = ["accept", "closed", "invalid-phone", "down"];
+export const REGISTRATION_MODES = [
+  "accept",
+  "closed",
+  "invalid-phone",
+  "invalid-telegram",
+  "down",
+];
 
 /** Modes of the fake Turnstile siteverify (default first). */
 export const TURNSTILE_MODES = ["pass", "fail"];
