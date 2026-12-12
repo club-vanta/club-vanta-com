@@ -39,7 +39,8 @@ jobs:
       # bindings by itself (sessions KV, Images), so only ASSETS, the rate
       # limiter of /anotate and the declared vars may appear. The dry run
       # prints the values of the vars, so it also catches a Turnstile test
-      # sitekey left in the production config.
+      # key, or the placeholder sitekey that waits for `tofu output`, left
+      # in the production config: merging to main deploys it.
       - name: Check Worker bindings
         run: |
           npx wrangler deploy --dry-run 2>&1 | tee dry-run.txt
@@ -49,8 +50,13 @@ jobs:
           fi
           grep -q '^env\.ASSETS' dry-run.txt
           grep -q '^env\.ANOTATE_RATE_LIMITER' dry-run.txt
-          if grep -E '[0-9]x0{20}A[AB]' dry-run.txt; then
-            echo "Turnstile test sitekey in the production config" >&2
+          if grep -E '[0-9]x0{20,}[A-F]{2}' dry-run.txt; then
+            echo "Turnstile test key in the production config" >&2
+            exit 1
+          fi
+          sitekey=$(sed -nE 's/^env\.TURNSTILE_SITE_KEY \("([^"]*)"\).*/\1/p' dry-run.txt)
+          if [ -z "$sitekey" ] || echo "$sitekey" | grep -qE '^pending-'; then
+            echo "TURNSTILE_SITE_KEY is missing or a placeholder: run the runbook in infra/README.md" >&2
             exit 1
           fi
 
