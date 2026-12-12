@@ -9,7 +9,7 @@ const MAZMO = "https://mazmo.net/@ClubVanta";
 
 const TITLE = "Anotate sin mazmo · Club Vanta";
 const DESCRIPTION =
-  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: desde la organización revisamos cada pedido y, si queda aprobado, te escribimos por WhatsApp.";
+  "¿No tenés perfil en mazmo? Pedí tu lugar en el próximo alter de Club Vanta: desde la organización revisamos cada pedido y, si queda aprobado, te escribimos por Telegram.";
 
 const MESSAGES: Record<AnotateError, string> = {
   alias: "Poné cómo querés que te llamemos, hasta 64 letras.",
@@ -110,7 +110,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60");
         <p class="intro">
           Si no tenés perfil en mazmo, pedí tu lugar acá. Desde la organización
           revisamos cada pedido y, si queda aprobado, te escribimos por
-          WhatsApp.
+          Telegram.
         </p>
 
         {/* Focused on load, so a screen reader starts at the error after

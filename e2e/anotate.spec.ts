@@ -192,7 +192,7 @@ test.describe("/anotate: la página", () => {
     page,
   }) => {
     const pages = [
-      ["/anotate/listo", /te escribimos por WhatsApp/],
+      ["/anotate/listo", /te escribimos por Telegram/],
       ["/anotate/cerrado", /cambió o se cerró/],
       ["/anotate/error", /probá más tarde/],
     ] as const;
