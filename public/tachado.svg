@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" preserveAspectRatio="none">
+  <!-- A dry brush stroke, used only as a CSS mask for the strike-through of
+       <del> (base.css): only its shape matters, the color comes from tokens.
+       evenodd turns the thin bristle lines inside the body into gaps. -->
+  <path fill-rule="evenodd" d="
+    M9 12 C30 6 64 5 98 6 C132 7 158 3.5 180 5 L190 2.5 L187 6.5 L199 8 L191 11.5 L200 15 L192 18 L199 22 L190 24.5 L197 28.5 L188 30.5 L194 35
+    C170 37 134 38.5 100 36.5 C68 34.8 38 38 14 35.5 L18 32.5 L4 31 L13 28 L1 25.5 L10 22.5 L0 19.5 L11 16.5 L3 13.5 Z
+    M24 14.4 L96 12.8 L96 13.8 L24 15.6 Z
+    M60 21.4 L172 19.8 L172 20.8 L60 22.6 Z
+    M120 11.2 L184 10.4 L184 11.3 L120 12.3 Z
+    M32 28.6 L110 28 L110 28.9 L32 29.8 Z
+    M136 30 L186 29 L186 29.9 L136 31 Z
+    M150 0.6 L199 2.4 L198.4 3.8 L152 2.2 Z
+    M0 37 L52 37.8 L51.4 39.4 L1 38.8 Z
+    M164 37.4 L200 35.4 L199.4 36.9 L166 39 Z
+    M196 0.8 a1.8 1.8 0 1 0 0.1 0 Z
+    M190 39 a1.2 1.2 0 1 0 0.1 0 Z
+    M2 8 a1.4 1.4 0 1 0 0.1 0 Z
+    M8 3.5 a0.9 0.9 0 1 0 0.1 0 Z
+  "/>
+</svg>

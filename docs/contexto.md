@@ -13,7 +13,7 @@ Club Vanta es un club social sin fines de lucro: un grupo chico de personas que 
 
 Un alter es el nombre que mazmo usa para un after: la gente se junta en un bar a charlar. Los alters de Vanta:
 
-- Son los jueves a las 20.30, gratis, en espacio público, en San Telmo (CABA).
+- Eran los jueves y pasan a los viernes (ver `decisiones.md`, 2026-12-04). Son a las 20.30, gratis, en espacio público, en San Telmo (CABA).
 - Cuentan como "evento asistido" en mazmo y se publican en la comunidad `+eventos-reuniones-argentina`.
 - No se permiten prácticas. Leer las reglas es obligatorio para entrar.
 - Cada fecha tiene un concepto y un flyer propio, a veces con código de vestimenta.
